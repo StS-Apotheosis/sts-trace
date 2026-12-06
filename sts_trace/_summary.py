@@ -1,38 +1,12 @@
-"""The floor table `sts_trace.transcript` renders: the self-sts bridge's summary (``sts_bridge.summary``, which
-tells the story of a run in the real game) without its command line, so a transcript keeps the bridge's layout.
-The functions that read a bridge run's messages are unused here. The bridge's module docs follow.
+"""The floor table `sts_trace.transcript` renders, copied from the self-sts bridge: the agent that plays the real
+game through CommunicationMod, which prints a finished run as this table. The copy leaves out the bridge's command line.
 
-A bridge run's story as one table: what happened in every room and what the agent chose,
-rebuilt after the run from the real game's own messages (``messages.ndjson``).
-
-    uv run python -m sts_bridge.summary [RUN_DIR ...] [--color auto|always|never] [--width N]
-
-With no run directory, the newest run under ``runs/bridge/``. ``sts_bridge.launch`` prints the
-table when the game has closed and writes it (without colors) to the run's ``summary.txt``.
-
-The messages are CommunicationMod's states (``game_state``, with the game's own names) and the
-commands the agent sent. The run is cut into phases (a fight, its rewards, an event, a campfire,
-a shop, a chest, the boss relic); each phase's outcome is the difference between the state at its
-first message and the state at the next phase's first message (HP, max HP, gold, the deck by card
-``uuid``, relics and potions), and the choices are read from the commands at each screen.
-Observation only: nothing here touches the agent's play.
-
-The table: a rule between floors; HP as a bar with its numbers; in the last column one line per
-item (a fight, a card offer, the potions, the relics). An offer shows its pick in bold and the
-rest in gray, an item left behind is gray; without colors (``summary.txt``) the pick is
-``*starred*`` and a skipped item or offer says ``(skipped)``. A card reward the agent proceeded
-past without opening is such an offer too, its cards named by the bridge mod's
-``selfsts.reward_cards`` (version 14; the policy reads them in its own observation).
-
-A full run (``launch --full-run``) adds a double rule and a title line where each later act begins
-(the act, its dungeon and its boss), labels A20's second Act-3 boss fight ``Boss 2``, leaves out the
-Act-3 boss room's empty Proceed (it has no reward screen), and ends with the VictoryRoom's row.
-
-A heart run (the final act on, the default; ``--act3-only`` leaves it off) shows the keys as they
-come (``Key:`` on Recall's campfire row; on a reward screen the emerald key, and the sapphire key with
-the relic it stands against, taken or left), the VictoryRoom's row as the door opening (all three
-keys) or staying shut, Act 4's title, rest, shop, Shield and Spear (``Elite``) and the Heart
-(``Boss``), and the TrueVictoryRoom's ``Heart killed`` row.
+`render` draws the table: a block per floor, a row per stretch of it (a fight, its rewards, an event, a campfire, a shop,
+a chest, the boss relic, Neow), the columns Floor | Room | HP as a bar with its numbers | Gold and its change | What
+happened, and a title line where an act begins. `Row` is one row and `Span` a styled piece of its text; `_offered`,
+`_listed`, `_join` and `_monsters` write an offer, a list, a line and a fight's monsters as the bridge writes them, so a
+transcript and a bridge run read alike. The rest of the module reads a bridge run's own records (CommunicationMod's
+game states and the commands the agent sent) and is not used by `sts_trace`.
 """
 
 from __future__ import annotations
@@ -283,7 +257,7 @@ DUNGEONS = {1: "Exordium", 2: "The City", 3: "The Beyond", 4: "The Ending"}
 # changes nothing in the table (`_resolve` drops it): "choice" (what was chosen where nothing else
 # was listed: an event's option, the campfire's action, what a shop sold or removed), "name" (an
 # event's or a notable fight's name) and "gone" (a card removed elsewhere). The overlay's log panel
-# (`sts_bridge.recent`) colours by them.
+# colours by them.
 _MARKS = frozenset({"choice", "name", "gone"})
 
 
@@ -588,7 +562,7 @@ def rows(ps: list[Phase]) -> list[Row]:
 
 def floor_wins(points) -> dict[int, tuple[float, float | None]]:
     """The win probability at each floor's end, from the win-probability series' points (``w.ndjson``'s lines, or the
-    run's as it goes: `sts_bridge.wtrack`): W at the map screen shown after the floor (the last such point of a floor;
+    run's as it goes: the bridge's win tracker): W at the map screen shown after the floor (the last such point of a floor;
     the points inside a fight and the run's end are other kinds), with its change from the floor before that has one.
     Both in percent, rounded as the game's panel shows them (one decimal): ``{floor: (percent, change or None)}``. A
     floor with no map screen after it (a boss's, the last) has no entry."""
@@ -765,8 +739,8 @@ def _header(job: dict) -> list[Span]:
     policy = job.get("policy", "?") + (f" ({model})" if job.get("policy") == "net" and model else "")
     run = ", full run" if job.get("stop") == "none" else ""
     run += ", heart run (the final act on)" if job.get("final_act") else ""
-    # O6 (launch --o6, until R-SHARD on 2026-10-07): Prismatic Shard left out of the real game's
-    # relic pools; a run recorded then still says so.
+    # A run the bridge played with Prismatic Shard left out of the real game's relic pools (an early option of
+    # its launcher) says so.
     run += ", O6 (no Prismatic Shard)" if job.get("o6") else ""
     if job.get("policy") == "net" and job.get("search") and job.get("search") != "off":
         st = job.get("search_settings") or {}
@@ -776,7 +750,8 @@ def _header(job: dict) -> list[Span]:
 
 
 def _adopted(result: dict) -> list[Span]:
-    """The footer's word on a run whose shadow adopted the game's state (`sts_bridge.recover`): after losing track (a
+    """The footer's word on a run in which the bridge's copy of the game in the engine (its shadow) took over the real
+    game's state: after losing track (a
     recovered run, never to be read as a clean one), and as scheduled by ``--recover-adopt-every`` (the verification
     option: the run was in step), counted apart."""
     adoptions = result.get("adoptions") or []

@@ -2,13 +2,14 @@
 Heart) with a uniformly random legal action at every decision, record them as a trace set, then read the set back
 the way you would read a downloaded one.
 
-    uv run python examples/first_look.py [--games 3] [--out DIR] [--seed 0]
+    uv run guides/00_first_look.py [--games 3] [--out DIR] [--seed 0]
 
 Without ``--out`` the set goes to a temporary directory that is removed at the end. A random player dies early (Act 1,
 usually), so the games are short.
 
 To look at a downloaded set instead, skip the playing: every call below the line "Reading the set" takes the set's
-directory (``Trace(DIR)``, ``validate(DIR)``, ``replay(...)``, ``transcript([DIR], ...)``)."""
+directory (``Trace(DIR)``, ``validate(DIR)``, ``replay(...)``, ``transcript([DIR], ...)``); the other guides read the
+published collection (``sts_trace.datasets``) or a set of yours (``--data DIR``)."""
 
 from __future__ import annotations
 

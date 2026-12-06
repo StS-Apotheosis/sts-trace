@@ -13,13 +13,13 @@ blocks of `sts_trace.transcript`; a script that walks a game decision by decisio
 ``Strike_R``); `display` shows the name the game shows: the id split at its capitals with the small words lowered ("Book
 of Stabbing"), a card's ``_R`` dropped, a slime's size in parentheses ("Acid Slime (L)"), and `NAMES` where the game
 names it otherwise ("Sneaky Gremlin", "Apparition", "Ominous Forge"). `NAMES` is checked against the game's own English
-names (``localization/eng``) by `tests/test_transcript.py` where the decompile is on the machine; the lice, the slavers
+names (``localization/eng``) by the project's own tests where the game's source is at hand; the lice, the slavers
 and the bronze orb keep the words that tell them apart ("Red Louse", "Blue Slaver", "Bronze Orb": the game shows "Louse",
 "Slaver", "Orb").
 
 **Event buttons** read the game's own text (the bracketed part of the event's ``OPTIONS`` string the row's label index
 names: "[Give Potion]") from the decompile (``game-src-logic/`` or ``game-src/``) or the pinned jar
-(``ext-tools/desktop-1.0.jar``) when one is on this machine, read at run time and never stored (CLAUDE.md "Game source");
+(``ext-tools/desktop-1.0.jar``) when one is on this machine, read at run time and never stored;
 without them a button is "button i/n". Either way the entity the button names (We Meet Again's potion and card, Dead
 Adventurer's elite: ``options.p4``/``p5``) follows it."""
 

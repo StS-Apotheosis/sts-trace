@@ -1,6 +1,6 @@
 """Training units from a trace set's obs files (`sts_trace.schema`'s module docs: ``obs-NNNNN.parquet`` with the tables'
 bytes and, under ``files.obs.policy``, the sparse policy): what a trainer's streaming reader needs, torch-free, so the
-same code serves `sts_train.distill_train` and a test on the Mac. A unit is one obs file; `unit_keys` gives its rows'
+same code serves the trainer and a test. A unit is one obs file; `unit_keys` gives its rows'
 ``(game, t)`` (to place them in a set's decisions, sorted by game and t), `unit_arrays` the tables and the dense policy
 of a subset of its rows; `unit_columns` the columns a unit answers for (a compact unit without a ``prior`` column whose
 parquet metadata says ``prior`` is ``pi``, `schema.PRIOR_META`, answers for ``prior`` with ``pi``'s values: the file
@@ -39,7 +39,7 @@ def unit_columns(path: str) -> frozenset[str]:
 def table_array(column: pl.Series, dtype: str, shape, rows: np.ndarray | None = None) -> np.ndarray:
     """A binary column's rows (all, or ``rows``) as ``[n, *shape]`` of ``dtype`` (a short row is zero-padded). Rows of
     the full width take polars' native path (the binary column cast to a list of bytes, then to a fixed-size array, then
-    to numpy: ~4.7x the Python bytes path's speed on a 100k-row unit, measured 2026-10-21 on the Mac: 0.03 against
+    to numpy: ~4.7x the Python bytes path's speed on a 100k-row unit: 0.03 against
     0.14 s for 2,880-byte rows); a column with a short row falls back to the bytes path."""
     dt = np.dtype(dtype)
     width = int(np.prod(shape)) * dt.itemsize

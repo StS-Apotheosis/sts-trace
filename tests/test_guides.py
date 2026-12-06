@@ -1,0 +1,255 @@
+"""The starter guides (``guides/``) on a small local set: 20 games of a random legal player (guide 00's
+`play_random_games`), each guide's ``main`` run with ``--data`` and its output checked; guide 05 plays its own two
+games. The download path is checked with a fake downloader (`sts_trace.datasets.fetch`'s patterns and skips), and
+`sts_trace.describe`'s split: the encounter names, the hidden fields on hand-made canonical states, and the public state
+unchanged when the hidden state is resampled. Under a minute on a laptop."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from sts_trace import Trace, datasets
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDES = sorted(p.name for p in (ROOT / "guides").glob("[0-9][0-9]_*.py"))
+
+
+def guide(name: str):
+    path = next((ROOT / "guides").glob(f"{name}_*.py"))
+    spec = importlib.util.spec_from_file_location(f"guide_{name}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture(scope="module")
+def a_set(tmp_path_factory):
+    out = str(tmp_path_factory.mktemp("guides") / "set")
+    guide("00").play_random_games(out, games=20, seed=2)
+    return out
+
+
+def test_every_guide_has_a_main_and_its_docs():
+    assert [g[:2] for g in GUIDES] == ["00", "01", "02", "03", "04", "05"]
+    for name in GUIDES:
+        mod = guide(name[:2])
+        assert callable(mod.main) and "uv run guides/" + name in mod.__doc__, name
+
+
+def test_win_rates(a_set, capsys):
+    assert guide("01").main(["--data", a_set]) == 0
+    out = capsys.readouterr().out
+    assert "20 games: won 0 (0.00%" in out and "Losses by act:" in out and "Encounters by deaths" in out
+    assert "loss rate" in out and "Act 1" in out
+
+
+def test_card_picks(a_set, capsys):
+    assert guide("02").main(["--data", a_set, "--min-offered", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "card rewards" in out and "skipped" in out and "Pick rates" in out
+
+
+def test_state_and_actions(a_set, capsys):
+    assert guide("03").main(["--data", a_set, "--seed", "1"]) == 0
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.strip()]
+    assert len(lines) == 2
+    combat, macro = lines
+    for d in lines:
+        assert set(d["state"]) == {"public", "nonpublic"}
+        p = sum(x["p"] for x in d["actions"])
+        assert abs(p - 1) < 1e-3 and all(x["label"] for x in d["actions"])
+        hidden = d["state"]["nonpublic"]
+        assert set(hidden["rng"]) >= {"cardRng", "shuffleRng", "monsterRng", "aiRng"} and hidden["seed"] > 0
+    pub, hidden = combat["state"]["public"], combat["state"]["nonpublic"]
+    assert pub["decision"] == "COMBAT_TURN" and pub["combat"]["monsters"] and pub["combat"]["hand"]
+    # The hidden draw order is an order of the public draw pile's cards.
+    assert sorted(hidden["draw_order"]) == pub["combat"]["draw_pile"]
+    assert macro["state"]["public"]["decision"] in ("MAP", "CARD_REWARD", "SHOP") and macro["state"]["nonpublic"]["draw_order"] is None
+    assert "deck" in macro["state"]["public"] and "combat" not in macro["state"]["public"]
+
+
+def test_distill_data(a_set, tmp_path, capsys):
+    out = tmp_path / "d.npz"
+    assert guide("04").main(["--data", a_set, "--games", "2", "--out", str(out), "--steps", "20"]) == 0
+    text = capsys.readouterr().out
+    assert "card rewards in" in text and ("held-out accuracy" in text or "too few games" in text)
+    z = np.load(out)
+    n = len(z["t"])
+    assert n > 0 and z["logp"].shape == (n, 256) and z["obs_cards"].shape[0] == n and z["obs_mask"].shape == (n, 256)
+    legal = z["obs_mask"].astype(bool)
+    assert np.isneginf(z["logp"][~legal]).all() and np.allclose(np.exp(z["logp"]).sum(1), 1, atol=1e-4)
+    assert legal[np.arange(n), z["action"]].all()
+
+
+def test_play_your_bot(capsys):
+    assert guide("05").main(["--games", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "2 runs: won" in out and "floors reached" in out and "deaths by encounter" in out
+
+
+def test_fetch_downloads_only_missing_parts(tmp_path, a_set):
+    calls = []
+
+    def fake_download(repo_id, repo_type, allow_patterns, local_dir):
+        calls.append((repo_id, repo_type, allow_patterns, local_dir))
+        for pattern in allow_patterns:  # (as the hub would: each part's folder)
+            shutil.copytree(a_set, Path(local_dir) / pattern.split("/")[0], dirs_exist_ok=True)
+
+    repo = "someone/Collection-1"
+    dirs = datasets.fetch(("p00", "p01"), repo, tmp_path, download=fake_download)
+    assert dirs == [tmp_path / "Collection-1" / "p00", tmp_path / "Collection-1" / "p01"]
+    assert calls == [(repo, "dataset", ["p00/*", "p01/*"], str(tmp_path / "Collection-1"))]
+    assert all(datasets.complete(d) for d in dirs)
+    datasets.fetch(("p00", "p01"), repo, tmp_path, download=fake_download)  # (both there: no download)
+    (tmp_path / "Collection-1" / "p01" / "policy.parquet").unlink()  # (a part left half-downloaded)
+    datasets.fetch(("p00", "p01", "p02"), repo, tmp_path, download=fake_download)
+    assert calls[1:] == [(repo, "dataset", ["p01/*", "p02/*"], str(tmp_path / "Collection-1"))]
+    assert Trace(str(dirs[1])).games.height == 20  # (the resumed part reads whole)
+    assert datasets.sets(tmp_path / "Collection-1") == [str(tmp_path / "Collection-1" / p) for p in ("p00", "p01", "p02")]
+
+
+def test_fetch_all_lists_the_parts_and_refuses_a_failed_download(tmp_path):
+    files = ["README.md", "p000/manifest.json", "p000/games.parquet", "p001/manifest.json", "p001/x/manifest.json"]
+    assert datasets.list_parts("someone/C", lister=lambda repo, repo_type: files) == ["p000", "p001"]
+    with pytest.raises(RuntimeError, match="incomplete after the download"):
+        datasets.fetch("p07", "someone/C", tmp_path, download=lambda **kw: None)
+
+
+# --- sts_trace.describe: the split's guards ---------------------------------------------------------------------------
+
+def mid(name: str) -> int:
+    import sts_env
+    return dict(sts_env.vocab_names())["monster"].index(name) + 1
+
+
+def test_encounter_names_break_ties_by_the_room():
+    from sts_trace import describe as D
+    repto, dagger, laga = mid("Reptomancer"), mid("Dagger"), mid("Lagavulin")
+    for ids in ((repto, dagger, dagger), (repto, dagger), (repto,)):
+        assert D.encounter_of(tuple(sorted(ids)), "ELITE") == "Reptomancer"
+    assert D.encounter_of((laga,), "ELITE") == "Lagavulin"
+    assert D.encounter_of((laga,), "EVENT") == "Lagavulin Event"
+    assert D.encounter_of((mid("FuzzyLouseNormal"), mid("FuzzyLouseNormal")), "MONSTER") == "2 Louse"
+
+
+def state(**over) -> dict:
+    """A small hand-made canonical state (the keys `describe.nonpublic` reads)."""
+    s = {"run": {"act": 1, "ascension": 20, "floor": 1, "boss_key": "Hexaghost",
+                 "boss_list": ["Hexaghost", "Slime Boss", "The Guardian"], "monster_list": [], "elite_monster_list": [],
+                 "relic_pools": {}},
+         "room": {"class": "rooms.MonsterRoom", "phase": "COMBAT", "rewards": [], "reward_time": False},
+         "player": {"draw": [0, 1], "relics": [{"id": "Burning Blood"}]},
+         "rng": {"cardRng": [1, 2, 3]},
+         "cards": [{"id": "Strike_R", "times_upgraded": 0}, {"id": "Bash", "times_upgraded": 1}],
+         "monsters": [{"id": "FuzzyLouseNormal", "is_dead": False, "f": {"isOpen": True, "biteDamage": 6},
+                       "intent": "ATTACK", "intent_dmg": 6, "intent_multi_amt": 0, "is_multi_dmg": False, "next_move": 3},
+                      {"id": "JawWorm", "is_dead": False, "f": {"firstMove": False},
+                       "intent": "BUFF", "intent_dmg": -1, "intent_multi_amt": 0, "is_multi_dmg": False, "next_move": 2}]}
+    for k, v in over.items():
+        s[k] = {**s[k], **v} if isinstance(v, dict) else v
+    return s
+
+
+def test_nonpublic_holds_hidden_fields_alone():
+    from sts_trace import describe as D
+    h = D.nonpublic(state(), 1)
+    assert h["draw_order"] == ["Bash+", "Strike"] and h["other_bosses"] == []  # (Act 1: the rest of the list is dead)
+    assert h["monster_fields"] == [{"list_pos": 0, "monster": "Red Louse", "biteDamage": 6}]  # (the jaw worm: nothing)
+    assert h["event_fields"] is None
+    # Runic Dome: every live monster's intent, which the observation hides.
+    dome = D.nonpublic(state(player={"relics": [{"id": "Runic Dome"}]}), 1)["monster_fields"]
+    assert [m["monster"] for m in dome] == ["Red Louse", "Jaw Worm"]
+    assert dome[1] == {"list_pos": 1, "monster": "Jaw Worm", "intent": "BUFF", "damage": -1, "hits": 1, "move": 2}
+    # Frozen Eye: the order is public.
+    assert D.nonpublic(state(player={"relics": [{"id": "Frozen Eye"}]}), 1)["draw_order"] is None
+    # Events: the Goop Puddle and Neow show everything; The Joust hides its winner during the joust.
+    for cls, f in (("events.exordium.GoopPuddle", {"damage": 11, "gold": 75, "goldLoss": 55, "screen": "INTRO"}),
+                   ("neow.NeowEvent", {"screenNum": 2, "rewards": []})):
+        s = state(room={"class": "rooms.EventRoom", "phase": "EVENT", "event": {"class": cls, "f": f}})
+        assert D.nonpublic(s, 1)["event_fields"] is None and D.nonpublic(s, 1)["monster_fields"] == []
+    joust = {"class": "events.city.TheJoust", "f": {"betFor": True, "ownerWins": False, "screen": "JOUST"}}
+    assert D.nonpublic(state(room={"class": "rooms.EventRoom", "phase": "EVENT", "event": joust}), 1)["event_fields"] == \
+        {"event": "TheJoust", "fields": {"ownerWins": False}}
+    joust["f"]["screen"] = "COMPLETE"
+    assert D.nonpublic(state(room={"class": "rooms.EventRoom", "phase": "EVENT", "event": joust}), 1)["event_fields"] is None
+    # A20 Act 3: the second boss, hidden until its room.
+    act3 = {"act": 3, "boss_key": "Time Eater", "boss_list": ["Time Eater", "Awakened One", "Donu and Deca"]}
+    assert D.nonpublic(state(run=act3), 1)["other_bosses"] == ["Awakened One"]
+    assert D.nonpublic(state(run={**act3, "boss_list": ["Awakened One", "Donu and Deca"]}), 1)["other_bosses"] == ["Awakened One"]
+    assert D.nonpublic(state(run={**act3, "boss_list": ["Donu and Deca"]}), 1)["other_bosses"] == []
+    assert D.nonpublic(state(run={**act3, "ascension": 19}), 1)["other_bosses"] == []
+
+
+def _episode_at(tr, rec, t):
+    import sts_env
+    acts = np.asarray(rec["actions"], dtype=np.int32)
+    eps, _ = sts_env.replay_episodes(tr.manifest["env_config"], np.asarray([rec["seed"]], dtype=np.uint64), acts,
+                                     np.asarray([0, len(acts)]), np.asarray([t]))
+    return eps[0]
+
+
+def test_public_state_holds_nothing_hidden(a_set):
+    """The public state at a fight's decision and at a map's is the same after the hidden state is resampled
+    (`EnvEpisode.determinize`: the draw order, every stream, the run's unseen lists), the observation read again; and
+    the resampling really moved the draw order: ending the turn draws another hand in some determinized copy."""
+    import polars as pl
+    from sts_trace import describe as D
+
+    tr = Trace(a_set)
+    kinds = tr.manifest["enums"]["decision_kind"]
+    dec = tr.decisions(["game", "t", "kind", "legal"])
+    found = None
+    for game, t in dec.filter(pl.col("kind") == kinds.index("COMBAT_TURN")).select("game", "t").iter_rows():
+        rec = tr.games.filter(pl.col("game") == game).row(0, named=True)
+        canon = D.canonical_state(tr.manifest["env_config"], rec["seed"], rec["actions"], t)
+        draw = [canon["cards"][o]["id"] for o in canon["player"]["draw"]]
+        if len(draw) >= 6 and len(set(draw)) >= 3 and canon["player"]["hand"]:
+            found = rec, t, canon
+            break
+    if found is None:
+        pytest.skip("no fight decision with six cards to draw, three of them distinct")
+    rec, t, canon = found
+    ep = _episode_at(tr, rec, t)
+    base = D.public_state(ep.observation())
+    card = canon["cards"][canon["player"]["hand"][0]]
+    cost = (card["cost"], card["cost_for_turn"], card["is_cost_modified"], card["is_cost_modified_for_turn"])
+
+    def reread(e, c=cost):  # (setting a hand card's cost fields reads the observation again)
+        e.set_card_cost("hand", 0, *c)
+        return D.public_state(e.observation())
+
+    def next_hand(e):  # (end the turn: the next turn's hand, drawn from the draw pile)
+        e.step(0)
+        return None if e.done else sorted(x["card"] for x in D.public_state(e.observation()).get("combat", {}).get("hand", []))
+
+    assert reread(ep.copy(), (cost[0], cost[1] + 1, cost[2], True)) != base  # (the read is real)
+    true_hand, hands = next_hand(ep.copy()), []
+    for seed in range(1, 9):
+        c = ep.copy()
+        c.determinize(seed)
+        assert c.rng() != ep.rng()  # (the hidden state moved)
+        assert reread(c) == base
+        hands.append(next_hand(c))
+    assert any(h is not None and h != true_hand for h in hands), (true_hand, hands)  # (and the draw order with it)
+
+    # A map decision: the observation read again through a no-op edit of the HP.
+    maps = dec.filter((pl.col("kind") == kinds.index("MAP")) & (pl.col("legal") > 1))
+    if maps.height:
+        game, t = maps.row(0)[:2]
+        rec = tr.games.filter(pl.col("game") == game).row(0, named=True)
+        ep = _episode_at(tr, rec, t)
+        hp = D.public_state(ep.observation())["run"]["hp"]
+        same = ep.copy()
+        same.set_hp(hp)
+        base = D.public_state(same.observation())
+        for seed in (1, 2):
+            c = ep.copy()
+            c.determinize(seed)
+            c.set_hp(hp)
+            assert c.rng() != ep.rng() and D.public_state(c.observation()) == base

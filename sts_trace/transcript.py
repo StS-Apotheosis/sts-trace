@@ -1,4 +1,4 @@
-"""A traced game as a table, in the layout a bridge run ends with (`sts_bridge.summary`, which ``self.play`` prints):
+"""A traced game as a table, in the layout a run of the self-sts bridge (the agent playing the real game) ends with:
 a block per floor, a row per stretch of it (the fight, its rewards, the event, the campfire, the shop, the chest, the
 boss relic, Neow), the columns Floor | Room | HP as a bar with its numbers | Gold and its change | What happened, the
 pick of an offer *starred* and an item left behind "(skipped)", a title line where each act begins (the act, its
@@ -149,7 +149,7 @@ class Game:
 
 def load(tr: Trace, key: int, scenarios: str | None = None) -> Game:
     """Game ``key`` of set ``tr`` replayed (every recorded decision; `scenarios_for` for the path). A row-subset game
-    (`schema.row_subset`: `sts_train.fastgen`'s, the MAP rows of a whole game) is refused by name: the replay would return
+    (`schema.row_subset`: the fast greedy generator's, the MAP rows of a whole game) is refused by name: the replay would return
     its kept rows alone, and the stretches and their differences are read between every decision's row."""
     from . import schema as S
     from .replay import replay
@@ -765,7 +765,7 @@ def _bosses(g: Game, act: int) -> list[str]:
 
 
 def table_rows(g: Game, es: list[Entry]):
-    """The bridge's rows (`sts_bridge.summary.Row`): the floor on a block's first row, a title row where an act begins."""
+    """The bridge's rows: the floor on a block's first row, a title row where an act begins."""
     out = []
     last_act = last_floor = None
     for e in es:

@@ -1,8 +1,8 @@
 """The trace reader: `Trace` opens one set or several (the parts of a production, or sets to compare), returns polars
 frames (lazy or eager) and numpy views, fetches one game, and checks what a merge must check (`sts_trace.schema`'s
-module docs). `validate` checks a set against the format. Numpy and polars only (the Mac runs it)::
+module docs). `validate` checks a set against the format. Numpy and polars only::
 
-    tr = Trace("runs/traces/refit_ry/p0")               # or Trace(["p0", "p1", ...])
+    tr = Trace("path/to/set")                          # or Trace(["p0", "p1", ...])
     tr.games                                            # a DataFrame: one row per game (+ ``trace``: the set's index)
     d = tr.decisions(["game", "t", "floor", "W", "R"])   # the complete games' rows, eager
     g = tr.game(tr.games["game"][0])                     # {"record", "decisions", "policy"}

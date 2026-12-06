@@ -4,7 +4,9 @@ A set is a directory: ``manifest.json``, ``games.parquet`` (each game's seed and
 `sts_trace.schema`'s module docs describe every file and column. The reader is `Trace` (`sts_trace.reader`), the
 format's checks `validate`, the replay `sts_trace.replay` (the observations, regenerated exactly from the seed and the
 actions by the engine), a game as a floor-by-floor table `sts_trace.transcript`, readable names for the ids and the
-actions `sts_trace.narrate`, the writer `TraceWriter` (`sts_trace.writer`), the command line ``python -m sts_trace``."""
+actions `sts_trace.narrate`, a decision as JSON (the public state, the hidden one, the actions) `sts_trace.describe`, the
+published collections' download `sts_trace.datasets`, the writer `TraceWriter` (`sts_trace.writer`), the command line
+``python -m sts_trace``; the starter guides, ``guides/``, use them all."""
 
 from . import loader, replay, schema
 from .reader import Trace, files, validate

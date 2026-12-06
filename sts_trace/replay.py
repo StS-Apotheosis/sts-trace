@@ -10,7 +10,7 @@ where it diverged first::
 
 **Which games replay.** Natural games whose rows run from ``t`` 0 without a gap (a game's record of its first decisions
 on), natural **row-subset games** (`schema.row_subset`: the record's ``actions`` is the producer's full log, ``decisions``
-long, and its rows any subset of ``t = 0 .. decisions - 1``; `sts_train.fastgen`'s games: the whole log is played and the
+long, and its rows any subset of ``t = 0 .. decisions - 1``; the fast greedy generator's games: the whole log is played and the
 rows present returned), and **worlds** (derived games: `schema`'s "Game ids"): a world replays as its base's first ``base_t`` actions (the
 base's played seed and log from the set's ``bases.parquet``, `Trace.bases`, or from ``bases=`` (a `Trace` of the base
 games, or a frame with ``game``, ``seed``, ``actions``) for a set written without one), then its ``edits`` (the machine-
@@ -28,7 +28,7 @@ descriptions), a world whose rows fall outside its actions; a game asked for by 
 UNFINISHED for a game that is not complete or whose actions end before its decisions did (a partial record; a world
 whose log is its rows' actions alone), or ENGINE_ERROR at the last action for a game whose record says the engine cut
 it; then the replay's ``scalars`` must equal the trace's denormalized columns (`CHECK`) at every wanted decision, the
-columns the trace has (a critic_rows set has no ``deck_size``: null columns are not compared) and the engine knows
+columns the trace has (an older producer's set has no ``deck_size``: null columns are not compared) and the engine knows
 (``kind`` and ``room`` compared by name, so another engine's codes still compare). The first differing ``(game, t)`` is
 reported with every column that differs there."""
 
@@ -293,7 +293,7 @@ def replay(tr: Trace, *, games=None, rows="all", tables=(), complete: bool | Non
     for col in check:
         have_s = dec[col]
         if have_s.null_count() == have_s.len():
-            continue  # (a producer without the column: critic_rows sets lack deck_size, potion_slots and energy)
+            continue  # (a producer without the column: some older sets lack deck_size, potion_slots and energy)
         present = have_s.is_not_null().to_numpy()[sel] & valid
         have = have_s.fill_null(0).to_numpy()[sel]
         got = sc[:, s.col("scalars", S.SCALARS[col][0])].astype(np.int64)

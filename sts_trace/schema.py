@@ -1,7 +1,6 @@
-"""The trace format ``sts-trace/1``: one format for played games (docs/research/2026-10-21-trace-format-design.md; the
-decisions in notes/design.md "One trace format for played games"). This module is the schema: the files, their columns
+"""The trace format ``sts-trace/1``: one format for played games. This module is the schema: the files, their columns
 and dtypes, the game id, the row classes and the returns, and the manifest's keys. The writer (`sts_trace.writer`), the
-reader (`sts_trace.reader`) and the adapters (`sts_trace.convert`) build on it; numpy and polars only (the Mac runs it).
+reader (`sts_trace.reader`) and the adapters build on it; numpy and polars only.
 
 **A trace set** is a directory:
 
@@ -16,18 +15,18 @@ reader (`sts_trace.reader`) and the adapters (`sts_trace.convert`) build on it; 
   ``actions[i]`` is the action at ``t = base_t + i``, the producer's full log when it has one (the decision branches
   tool's, whose rows are a subset) else the recorded rows' actions, which `validate` checks row by row at ``t - base_t``;
   a natural game's log is its rows' actions, checked as such, unless it is a **row-subset game** (`row_subset`,
-  "Completeness" below: `sts_train.fastgen`'s games, which keep the MAP rows alone), whose log is the producer's full one
+  "Completeness" below: the fast greedy generator's games, which keep the MAP rows alone), whose log is the producer's full one
   from ``t`` 0, checked as ``actions[t]`` at each row present)
   and, for a derived game, its lineage (``base_game``, ``base_t``, ``variant``, ``world``, ``det_seed``, ``group``,
   ``spec`` (the producer's specification word, `spec_word`), ``edits``: a JSON list of ops (`EDIT_OPS`: the state
-  edits the replay applies, as `sts_train.heart_perturb` writes them since 2026-10-21, plus informational ops such as
-  the decision branches tool's ``branch``; a set from before holds human-readable strings there, which no replay reads).
+  edits the replay applies, as the perturbation tool writes them, plus informational ops such as the decision
+  branches tool's ``branch``; an older set may hold human-readable strings there, which no replay reads).
 - ``bases.parquet`` (optional, `BASES`): one row per base game of the set's derived games: ``game`` (the base's key, the
   worlds' ``base_game``), ``seed`` (the seed the base played: a ``seed_mismatch`` base's played seed, not its key) and
   ``actions`` (the base's decision log from ``t`` 0, at least to the deepest ``base_t`` of its worlds), so a set's worlds
   replay from the set alone (`sts_trace.replay`: the base to ``base_t``, the edits, the determinization, the world's
   actions); written by the producers that derive games (`TraceWriter.add_base`).
-- ``decisions.parquet`` (the compact layout, ``sts-trace/1.1``, 2026-11-06; before it ``decisions-NNNNN.parquet``, whole
+- ``decisions.parquet`` (the compact layout, ``sts-trace/1.1``; before it ``decisions-NNNNN.parquet``, whole
   games per file, about 131k rows each, which still reads: "The compact layout" below): one row per decision (`DECISIONS`),
   sorted by ``(game, t)`` once finalized: the scalars denormalized from the observation, the row classes and ``complete``
   written by the producer, the critics, the search's root value, the rewards and the realized returns.
@@ -36,8 +35,7 @@ reader (`sts_trace.reader`) and the adapters (`sts_trace.convert`) build on it; 
   order as the decisions. Absent under ``files.policy_in_obs`` (the obs units hold every decision's policy row and are its
   store: `Trace.policy` reads and sorts them); ``prior`` stored only where it differs from ``pi`` ("The compact layout").
 - ``search.parquet`` (optional, `SEARCH`; before: ``search-NNNNN.parquet`` chunked with the decisions; the trainer's rollout
-  traces, `sts_train.rollout_trace`, since
-  2026-10-22): one row per searched root whose per-world values the producer kept, keyed by ``(game, t)`` (a decision of
+  traces): one row per searched root whose per-world values the producer kept, keyed by ``(game, t)`` (a decision of
   the set): ``opt_idx`` the options the search expanded (action indices, ascending; a subset of the decision's
   ``legal_idx``), ``q_k`` their line values per world, ``q_k[i][w]`` option ``opt_idx[i]`` on world ``w`` (the root's K
   worlds, shared by its options: the pairing is the point; NaN where that option's line on that world errored or was not
@@ -55,12 +53,11 @@ reader (`sts_trace.reader`) and the adapters (`sts_trace.convert`) build on it; 
   (``python -m sts_trace cache``) also records what it holds: ``files.obs.games`` (``complete`` or ``all``),
   ``games_skipped`` (the games the replay could not play), ``rows`` (``all``, ``macro`` or ``searched``: a Boolean
   decisions column); when they say fewer than every decision the units are a subset (a producer's units hold every row).
-  A subset set (`sts_trace.subset`, 2026-11-08) says ``rows`` and ``games`` ``keys``: its units hold the rows of a key list
+  A subset set says ``rows`` and ``games`` ``keys``: its units hold the rows of a key list
   alone, copied from a source set's units, its games whole, its lineage in the manifest's ``subset_of``.
 - ``hidden.parquet`` (reserved, never written by v1): hidden information for analysis; no loader opens it.
 
-**The compact layout** (``format`` `FORMAT`, ``sts-trace/1.1``, 2026-11-06; the user's decision: compact the dumps, notes/design.md
-"The dumps' compression headroom" measured it; `sts_trace.compact` rewrites a set of before, the writers produce it): one
+**The compact layout** (``format`` `FORMAT`, ``sts-trace/1.1``: what the writers produce): one
 ``decisions.parquet``, one ``search.parquet``, the obs units sorted by ``(game, t)`` within each unit (the same membership:
 the trainer samples units) at zstd `OBS_LEVEL`, and **the policy once**: under ``files.policy_in_obs`` the units are the
 policy's only store (no ``policy.parquet``; `Trace.policy` reads the units' policy columns and sorts them), and ``prior`` is
@@ -69,21 +66,19 @@ stored only where some row's ``prior`` differs from its ``pi`` bit for bit (a gr
 such file carries the parquet key-value metadata ``sts_trace.prior = pi`` (`PRIOR_META`; `sts_trace.loader.unit_arrays` reads
 it, so a unit needs no manifest) and a sorted unit ``sts_trace.sorted = 1`` (`SORTED_META`). Readers return the same frames
 and arrays for both layouts (``prior`` expanded; `validate` checks both). A set of before (``sts-trace/1``) reads
-unchanged; **a checkout from before 2026-11-06 refuses a compact set by its format string** (`read_manifest`: "is not a
-sts-trace/1 trace set (format 'sts-trace/1.1')") rather than misreading it (its `Trace.policy` would return None, its
-`unit_arrays` fail on the missing ``prior``).
+unchanged.
 
 Before `sts_trace.writer.finalize` a set's rows sit in ``parts/`` in write order; the reader handles both states.
 
-**Game ids** (`game_id`; the user's decision, 2026-10-21): the seed is a game's identity. A natural game's ``game`` is its
+**Game ids** (`game_id`): the seed is a game's identity. A natural game's ``game`` is its
 seed as its seed set names it (a ``seed_mismatch`` game, whose env moved on from a start that failed, keeps that key and
 records the seed it played in ``seed``). A derived game (a perturbation's world, a second play of a seed) hashes its lineage:
 ``splitmix64(seed ^ splitmix64(SALT ^ rep ^ variant << 16 ^ world << 32 ^ spec << 48) ^ det_seed)``; its lineage columns
-are stored, so the id is recomputable. ``spec`` (`spec_word`, 16 bits; the user's decision, 2026-10-21) names the
+are stored, so the id is recomputable. ``spec`` (`spec_word`, 16 bits) names the
 producer's specification of how its derived games are made beyond the lineage and the determinization: 0 for a producer
 without one (a repeat of a seed, the critic rows), else ``1 + sha256(canonical JSON)[:16 bits] mod 65535`` of the dict the
-producer declares (`sts_train.heart_perturb`: the door, the edit menu, the master seed, ``true_worlds``;
-`sts_train.decision_branches`: its option-selection and deviation settings and the master seed; the manifest's
+producer declares (the perturbation tool: the door, the edit menu, the master seed, ``true_worlds``;
+the decision branches tool: its option-selection and deviation settings and the master seed; the manifest's
 ``seeds.spec`` holds the dict, ``seeds.spec_word`` the word), so two productions that differ in it never share a key
 (before it, two perturbation runs of one checkpoint with the same master seed and other edit menus collided; the sets
 written before 2026-10-21 have no ``spec`` column, which reads as 0: their keys stand). ``group`` is the held-out split key:
@@ -93,31 +88,31 @@ the base's ``game`` for a world, ``game`` for a natural game. A merge refuses a 
 perturbation point; null for natural games; not derivable where a subset of a world's rows is written: the decision
 branches tool weighs later rows down by it).
 
-**Row classes** (`row_classes`, `critic_rows`' definitions): ``in_combat`` is ``turn > 0``; ``macro`` is ``turn == 0`` and
+**Row classes** (`row_classes`): ``in_combat`` is ``turn > 0``; ``macro`` is ``turn == 0`` and
 a kind of `MACRO_KINDS`; ``x0`` is a combat row whose previous row of its game (``t - 1``, present in the data) was out of
 combat, or its game's first row.
 
 **Completeness** (a game's ``complete`` and ``rows_whole``, the writer's `finalize_set`): ``n`` is the producer's count
 of the game's recorded decisions (null when it wrote no record: a game left running), ``rows`` the rows present in the
 set, ``decisions`` the decisions played when it differs from ``n`` (a perturbation world recorded up to its reward
-screen; a fastgen game, whose rows are its MAP rows). ``rows_whole`` is "every decision played has its row": ``n`` known, ``rows == n`` and ``decisions`` null or equal
+screen; a game of the fast greedy generator, whose rows are its MAP rows). ``rows_whole`` is "every decision played has its row": ``n`` known, ``rows == n`` and ``decisions`` null or equal
 to ``n``. ``complete`` is "the returns at these rows are whole": a record, terminated, no engine error, ``rows == n``, and
 either every decision recorded or an explicit ``R`` at every row (then ``R`` is whole and ``G``, which only the rows
 could give, is NaN where they are not whole). The reader's default filters take the complete games.
 
-**A natural game whose rows are a subset** (`row_subset`; 2026-11-10, `sts_train.fastgen`: the MAP rows of a whole game):
+**A natural game whose rows are a subset** (`row_subset`; the fast greedy generator: the MAP rows of a whole game):
 its record's ``decisions`` is known and other than ``n`` (the rows kept), and its ``actions`` is the producer's full log
 (``len(actions) == decisions``). The rows may then sit anywhere in ``0 .. decisions - 1``: `validate` checks
 ``actions[t] == action`` at each row present, `sts_trace.replay` plays the whole log and returns the rows present, and
 the game is ``complete`` by the rule above (an explicit ``R`` at every row) with ``rows_whole`` false. Every other natural
 game keeps the rules of before: its log is its rows' actions and it replays only with rows ``t = 0 .. rows - 1``. A record
-that says its rows are a subset but carries no full log (`subset_without_log`: fastgen's ``--actions 0``, where
+that says its rows are a subset but carries no full log (`subset_without_log`: the fast greedy generator's ``--actions 0``, where
 `finalize_set` fills ``actions`` with the kept rows' actions) validates as such a log and names no game from ``t`` 0: the
 replay, the export lines and a ``bases=`` trace leave it out.
 
 **Returns** (`returns`): ``G`` and ``R`` are the sums of ``r`` and ``rm`` from the row to its game's end, summed from the
-last row back in float64 (`eval.play_decisions`' order), NaN at the rows of games that are not complete with their rows
-whole. A producer that has them (critic_rows: float64 rewards; a perturbation tool's explicit ``R``) passes them and they
+last row back in float64 (the evaluator's order), NaN at the rows of games that are not complete with their rows
+whole. A producer that has them (float64 rewards; a perturbation tool's explicit ``R``) passes them and they
 are kept as given; `finalize_set` computes the rest from the stored float32 rewards.
 """
 
@@ -140,11 +135,11 @@ DECISIONS_FILE, POLICY_FILE, SEARCH_FILE = "decisions.parquet", "policy.parquet"
 # The parquet key-value metadata of the compact layout's files (module docs "The compact layout"): a policy-bearing file
 # without a ``prior`` column whose ``prior`` is ``pi`` carries ``PRIOR_META: "pi"``; a unit sorted by (game, t) ``SORTED_META: "1"``.
 PRIOR_META, SORTED_META = "sts_trace.prior", "sts_trace.sorted"
-# The suffix of a file being written by `sts_trace.compact` or the writer's settling (renamed over its target once verified;
+# The suffix of a file being written by the compaction or the writer's settling (renamed over its target once verified;
 # a leftover is removed by the next compaction).
 TMP_SUFFIX = ".compact.tmp"
-# zstd levels and row groups of the compact layout (measured 2026-11-06 on g3_greedy_2m/p0 on xxxxxx, tests/compact_rowgroup.py;
-# notes/design.md "Compact trace sets as built"): the units at 9 (12 gains 2% for 30% more write time) in row groups of 8,192
+# zstd levels and row groups of the compact layout (measured on a greedy dump of 2M games): the units at 9 (12 gains
+# 2% for 30% more write time) in row groups of 8,192
 # rows (3.6% more bytes than one row group a unit, the unit written and read whole ~2x faster: the groups compress and decode in
 # parallel; the trainer's 16-thread read the same), the decisions, policy and search files at 9 in row groups of 1,048,576 rows
 # (13% smaller than 131,072-row groups; a filter by game reads one group, 16 ms against 8).
@@ -158,7 +153,7 @@ EDIT_OPS = ("set_hp", "set_max_hp", "remove_potion", "obtain_potion", "add_card"
             "downgrade_card", "clear_potions", "set_next_monsters", "settle")
 # The derived game ids' salt ("trace/1 " as bytes, big-endian).
 SALT = np.uint64(0x74726163652F3120)
-# The macro rows' kinds (= `sts_train.search.MACRO_KINDS`; tests/test_trace.py checks the two agree).
+# The macro rows' kinds (the trainer's search uses the same list).
 MACRO_KINDS = ("NEOW", "MAP", "EVENT", "MATCH_GAME", "COMBAT_REWARD", "CARD_REWARD", "BOSS_RELIC", "SHOP", "CAMPFIRE",
                "DECK_SELECT", "CHEST")
 # The row classes' definition version (the manifest's ``rows.version``).
@@ -166,7 +161,7 @@ ROWS_VERSION = 1
 
 # The decisions' columns denormalized from the observation's ``scalars`` table: trace column -> (schema column, dtype).
 # ``energy`` is int16: the game caps it at 999 (`EnergyPanel.addEnergy`), not at a turn's few points: a loop that gains
-# energy and never ends its turn (2026-10-22, a xxxxxx greedy dump: Dropkick + Finesse with Sundial against the Heart's
+# energy and never ends its turn (a greedy dump: Dropkick + Finesse with Sundial against the Heart's
 # Invincible, 11 of 12,500 games, up to 800 energy) passed the int8 of before, whose strict cast refused the row and
 # killed the dump (the values were the game's: no row was ever stored wrapped). Sets written before read beside the new
 # ones (polars' relaxed concatenation takes the wider type).
@@ -194,9 +189,9 @@ BASES: dict[str, pl.DataType] = {"game": pl.UInt64, "seed": pl.UInt64, "actions"
 # A game record must carry these (the writer fills `first_row`, `n`, `complete`, `actions` and `group` at finalize).
 GAMES_REQUIRED = ("game", "seed", "outcome", "terminated", "truncated", "engine_error")
 
-# ``update`` and ``explored`` (2026-10-22) are a rollout trace's (`sts_train.rollout_trace`): the trainer's update the row
+# ``update`` and ``explored`` are a rollout trace's: the trainer's update the row
 # was played in (1-based; its global step is the manifest's ``policy.global_step_start + (update - 1) * global_batch``)
-# and whether the row's action came from the exploration draw (``ppo.py --explore-eps`` / ``--explore-spec``: the rows the
+# and whether the row's action came from the exploration draw (the trainer's exploration options: the rows the
 # loss rule treats as explored, whether or not the draw re-picked the policy's sample); null in every other producer's set.
 DECISIONS: dict[str, pl.DataType] = {
     "game": pl.UInt64, "t": pl.Int32, "step": pl.Int32, "env": pl.Int16, "update": pl.Int32,
@@ -228,7 +223,7 @@ MANIFEST_KEYS = ("format", "trace_id", "production_id", "created", "finalized", 
 
 
 def splitmix64(x: np.ndarray | int) -> np.ndarray:
-    """SplitMix64's finalizer of ``x`` (uint64, vectorized; `sts_env.splitmix64`'s and `distill_train.splitmix64`'s)."""
+    """SplitMix64's finalizer of ``x`` (uint64, vectorized; `sts_env.splitmix64`'s)."""
     with np.errstate(over="ignore"):
         z = np.asarray(x, dtype=np.uint64) + np.uint64(0x9E3779B97F4A7C15)
         z = (z ^ (z >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
@@ -286,7 +281,7 @@ def subset_without_log() -> pl.Expr:
 
 
 def macro_codes(enum: list[str], macro_kinds=MACRO_KINDS) -> np.ndarray:
-    """The decision-kind codes of ``macro_kinds`` in the schema's ``decision_kind`` enum (as `eval.macro_kind_codes`)."""
+    """The decision-kind codes of ``macro_kinds`` in the schema's ``decision_kind`` enum."""
     return np.asarray([enum.index(k) for k in macro_kinds if k in enum], dtype=np.int64)
 
 
@@ -308,7 +303,7 @@ def row_classes(game: np.ndarray, t: np.ndarray, turn: np.ndarray, kind: np.ndar
 
 def returns(game: np.ndarray, t: np.ndarray, reward: np.ndarray, complete: np.ndarray) -> np.ndarray:
     """The return from each row to its game's end (float64; module docs "Returns"): the rewards summed from the game's last
-    row back, as `eval.play_decisions` sums them; NaN where ``complete`` is False. Rows in any order."""
+    row back, as the evaluator sums them; NaN where ``complete`` is False. Rows in any order."""
     out = np.full(len(reward), np.nan, dtype=np.float64)
     order = np.lexsort((t, game))
     g = np.asarray(game)[order]

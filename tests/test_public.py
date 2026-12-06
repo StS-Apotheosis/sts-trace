@@ -1,4 +1,4 @@
-"""The package against the installed engine: a few random games played and written as a set (the example's
+"""The package against the installed engine: a few random games played and written as a set (guide 00's
 `play_random_games`), read back, validated, replayed exactly (and a changed action caught), and the command line run
 on the set. Seconds on a laptop."""
 
@@ -21,11 +21,12 @@ from sts_trace.cli_read import sql_views
 from sts_trace.replay import STATUS_NAMES, replay
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("schema", "reader", "writer", "loader", "replay", "narrate", "transcript", "cli_read", "_summary", "__main__")
+MODULES = ("schema", "reader", "writer", "loader", "replay", "narrate", "transcript", "cli_read", "_summary", "__main__",
+           "datasets", "describe")
 
 
 def example():
-    spec = importlib.util.spec_from_file_location("first_look", ROOT / "examples" / "first_look.py")
+    spec = importlib.util.spec_from_file_location("first_look", ROOT / "guides" / "00_first_look.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

@@ -2,11 +2,11 @@
 # `self-sts-engine` (`sts_env` and its compiled core), installed as the prebuilt wheel of the Apotheosis release that
 # matches the sets (`[tool.uv.sources]` below), so no Rust and no C compiler are needed.
 #
-#   uv sync                 -> .venv: numpy, polars, the engine's wheel, this package (editable), pytest
+#   uv sync                 -> .venv: numpy, polars, huggingface_hub, the engine's wheel, this package (editable), pytest
 #   uv run pytest -q tests  -> the package against the engine (seconds)
 [project]
 name = "sts-trace"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read and replay sts-trace sets: recorded games of Slay the Spire on the self-sts engine"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,6 +15,7 @@ license-files = ["LICENSE", "NOTICE.md"]
 dependencies = [
     "numpy>=2.0",
     "polars>=1.30,<3",
+    "huggingface_hub>=0.34",
     "self-sts-engine==1.2.0",
 ]
 

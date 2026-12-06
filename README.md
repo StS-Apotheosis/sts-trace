@@ -6,8 +6,11 @@ and its full action log, a row per decision, and the policy that chose each acti
 legal actions. Everything else, the cards in hand, the monsters' intents, the map, is regenerated exactly by replaying the
 game on the engine.
 
-**No dataset is published yet.** This repository is the reader for one; until then you can record your own sets (the
-example below plays random games), and every call shown here works the same on a downloaded set.
+**The data.** The games will be published as collections on Hugging Face (the first:
+[StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001), greedy games of the
+champion network of Apotheosis, in parts of 10,000 games; **private for now**), which the starter guides below
+download for you. You can also record your own sets (guide 00 plays random games); every call shown here works the
+same on both.
 
 ## Installing
 
@@ -15,8 +18,8 @@ Python 3.11 or newer and [uv](https://docs.astral.sh/uv/):
 
     git clone https://github.com/StS-Apotheosis/sts-trace.git
     cd sts-trace
-    uv sync                   # numpy, polars, the engine, this package
-    uv run pytest -q tests    # a few seconds
+    uv sync                   # numpy, polars, huggingface_hub, the engine, this package
+    uv run pytest -q tests    # about a minute
 
 The engine (`self-sts-engine`, the Python module `sts_env`) installs as a prebuilt wheel from the Apotheosis release
 v1.2.0, so no Rust or C compiler is needed. Wheels exist for Windows x64, macOS (Apple silicon and Intel) and Linux
@@ -31,11 +34,35 @@ the Apotheosis repository's `engine/` (Rust and a C compiler; its README) and in
 
 ## Quick start
 
-    uv run python examples/first_look.py
+    uv run guides/00_first_look.py
 
 plays three games with a random legal action at every decision, writes them as a set, then reads it back: the
 manifest, the games, one game's first decisions with readable labels, its replay, its transcript (a table of the game
 floor by floor, with the card rewards offered and the pick starred). Pass `--out DIR` to keep the set.
+
+## Starter guides
+
+Short scripts in `guides/` that each do one useful thing and show the library at work; read them top to bottom, run
+them with `uv run guides/NN_name.py`, and copy what you need. Each prints plain text or JSON.
+
+| Guide | What it does |
+|---|---|
+| `00_first_look.py` | Plays a few random games, records them as a set and reads it back: the files, a replay, a transcript. |
+| `01_win_rates.py` | The win rate (the Heart killed), the losses by act, by boss and by encounter, and each encounter's loss rate (the replay shows every fight). |
+| `02_card_picks.py` | Card reward pick rates (picked / offered) overall and by act, skips and Singing Bowl apart. |
+| `03_state_and_actions.py` | One combat and one out-of-combat decision as JSON: the public state (what the player sees), the hidden state (the draw order, the random streams, the seed, unrevealed rewards) and the actions with the network's probabilities. |
+| `04_distill_data.py` | The network's inputs and outputs saved as arrays (`.npz`) for training a model of your own, and a small numpy logistic regression fitted to its card picks, scored on held-out games. |
+| `05_play_your_bot.py` | Plays your own bot, a function of the public state, on fixed seeds under the same rules, and reports its win rate, floors and deaths. |
+
+**Where the data comes from.** By default a guide downloads the first part (`p00`, about 300 MB) of the default
+collection into this folder's `data/Greedy5M-001/p00/` (`data/` is git-ignored; a part already there is not downloaded again), using
+`sts_trace.datasets`. `--all` takes every part of the collection, `--parts p00,p01` some of them, `--repo OWNER/NAME`
+another collection, and `--data PATH` a set (or a folder of sets) already on disk, downloaded or recorded. **While a
+collection is private** the download needs a Hugging Face token with access to it: set `HF_TOKEN`, or sign in once with
+`hf auth login` (the token file it writes is read by default; `HF_TOKEN_PATH` names another). A stale or revoked
+token breaks every download, even from a public repository: unset `HF_TOKEN` or run `hf auth logout`.
+
+`tests/test_guides.py` runs every guide on 20 random games recorded on the spot.
 
 ## The format
 
@@ -97,8 +124,8 @@ of your own in place of the manifest's (`replay(tr, config=...)`).
 
 The tables are the engine's raw observation: entity tables of ids and numbers, whose columns the engine's schema lists
 (`sts_env.VecEnv(1).schema()`; `sts_env.vocab_names()` names the ids). `docs/encoding.pdf` is not a spec of those
-tables: it is the design of how the network reads them (its tokens, number encodings and relations; draft 16 of
-2026-11-23, for observation schema 2.0, `4f61020840b917f3`), useful for building a network of your own on them.
+tables: it is the design of how the network reads them (its tokens, number encodings and relations; draft 16,
+for observation schema 2.0, `4f61020840b917f3`), useful for building a network of your own on them.
 
 ## Transcripts and names
 

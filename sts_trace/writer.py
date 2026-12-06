@@ -1,5 +1,5 @@
 """The trace writer: `TraceWriter` takes a producer's rows as they are played (per-step column arrays, as
-`sts_train.distill_dump`'s shards take them) and its game records as games end, writes them to ``parts/`` in write
+the training dumper's shards take them) and its game records as games end, writes them to ``parts/`` in write
 order on a worker thread, and `finalize_set` turns the parts into the sorted, whole-game files the reader expects
 (`sts_trace.schema`'s module docs). Numpy and polars only.
 
@@ -195,10 +195,10 @@ def obs_frame(game: np.ndarray, t: np.ndarray, obs: dict[str, np.ndarray], polic
     frame as one of ``bytes(row)`` objects, which a table over 4 GiB keeps too), and polars takes a numpy buffer without
     copying it, so by default each table is copied first (the frame owns its tables' bytes, as a frame of ``bytes``
     objects did: a producer's ring is written again). ``copy`` False lets the tables' columns alias the caller's arrays
-    (no copy at all: the caller must not write them while the frame lives; `sts_trace.cache`'s replayed rows). The keys
+    (no copy at all: the caller must not write them while the frame lives; a replay's rows). The keys
     are apart from ``copy``, as they always were: ``game`` and ``t`` alias the caller's arrays where those are already
     contiguous uint64 and int32 (anything else is converted or copied on the way in), so a caller that rewrites its key
-    arrays passes copies. Measured 2026-11-13 on xxxxxx, 7,626 rows of 13 tables (8.4 KB a row): 83 ms as ``bytes``
+    arrays passes copies. Measured on 7,626 rows of 13 tables (8.4 KB a row): 83 ms as ``bytes``
     objects, 23 ms with the copy, 4 ms aliased. A table at zero rows is refused as before (numpy cannot infer its width)."""
     n = len(game)
     cols = {"game": np.asarray(game, dtype=np.uint64), "t": np.asarray(t, dtype=np.int32)}
