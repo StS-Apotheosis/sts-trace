@@ -1,0 +1,34 @@
+{
+  "made_by": "tools/release/make_trace_public.py",
+  "commit": "302cb431d283b589c0ae16d9d8ea6202ac54786a",
+  "dirty": [],
+  "made_at": "2026-12-06T19:41:13Z",
+  "version": "0.1.0",
+  "engine": {
+    "dist": "self-sts-engine",
+    "version": "1.2.0",
+    "wheel_url": "https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.2.0"
+  },
+  "files": {
+    ".gitignore": "1bf0b901e1018aa788fda15135783705d0547c183f692b7144b2b95d25f170ac",
+    "LICENSE": "313cd36de797a944be0f504ab654c2f461b7484d72dec9233fcf63f51df51e93",
+    "NOTICE.md": "90da0cb858ba27d1ee923099a9e9d8cb9035ce5aaa78370115c8618658ed2d02",
+    "README.md": "227ef30ad4e088fda7e94caab43dc05d3a76467339fd5f21f512aa9bebb7e1b1",
+    "docs/encoding.pdf": "0eb3be8a2e569f43ab1b5189a771831caf3c436528c954da266cb16ea1b411ca",
+    "examples/first_look.py": "78ccad762bcca1f76c59c647ef023eae7a3a5d93109960f828ecacb9e9e802d7",
+    "pyproject.toml": "045a7f2edf1b7a2ef3da6c7727631623a04098b352ed106709de8676cc8365aa",
+    "sts_trace/__init__.py": "2a314180744b9fc1eed1e933881310f57e829efb58fe3d1d6c3e64fef461698b",
+    "sts_trace/__main__.py": "949475032bbfd0dc8fb360a70bc66f470206202572b22b31b231434289b6404e",
+    "sts_trace/_summary.py": "feaeb7a09facbb2ba758a9887ad4e862953f80b2b6616534d16478d502974c5f",
+    "sts_trace/cli_read.py": "64ba2e82618b18a410b155e2f3c33015c6a134d6bf808a526d6f56e926fe2146",
+    "sts_trace/loader.py": "6d07976f43955e06d36a029b43e5e65afc4a4a289b781483b11a47f5adb69e4f",
+    "sts_trace/narrate.py": "172989dd1038eae3809c7c29f65b3291ff57536ce66294fb0a83794d0de74d55",
+    "sts_trace/reader.py": "95f2512ae488ec5ff024183a91bc4006661c25b15dbcdde7c852a2029fd93884",
+    "sts_trace/replay.py": "5cef70a2884f77bbd04c8d45cf9799afe54a4b60b4c4eb5410df298d2b3885d8",
+    "sts_trace/schema.py": "1e82c4df8275d0e5f5d4cbfe48e9da3f6d7fdade9a9808825933e3b96e09c671",
+    "sts_trace/transcript.py": "ae14c13977e8a92a5ec82b808aef7e8dfc50d0d443d9f79f83e8a05fa5187e1c",
+    "sts_trace/writer.py": "4e4ee98e2b7d7a8bfd86dda54bde5359c188465399f984a956009a31556170c8",
+    "tests/test_public.py": "9d7810c9c4f601607293ac2e874afb483a53d0f64ce700c19c712e2fc161a1bc",
+    "uv.lock": "d79c71576e8331639f829573858d417ab00afe290e03f33e53a517ca85ee2f7e"
+  }
+}

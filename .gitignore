@@ -1,0 +1,9 @@
+/.venv/
+__pycache__/
+*.pyc
+/.pytest_cache/
+/dist/
+# Your own files: downloaded or recorded sets, and the game's jar for the event buttons' text (README.md).
+/data/
+/runs/
+/ext-tools/
