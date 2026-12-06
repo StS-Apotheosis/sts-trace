@@ -5,6 +5,10 @@ game files: no jar, no game code, no art, no text. The names a set and its trans
 monsters, events, Neow's options) are the game's, written by its makers; the engine records the game's identifiers
 and numbers so that it plays as the game does.
 
+The licenses here cover only what this project wrote (its code). They grant no rights in Slay the Spire's name,
+trademarks or content (card, relic, potion, monster and event names, and the game's numbers), which belong to Mega Crit
+Games.
+
 **The engine** (`self-sts-engine`, installed from the Apotheosis release's wheels: github.com/StS-Apotheosis/Apotheosis)
 is an independent reimplementation of the game's rules, under the MIT license there.
 

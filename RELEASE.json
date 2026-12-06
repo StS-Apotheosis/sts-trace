@@ -1,8 +1,8 @@
 {
   "made_by": "tools/release/make_trace_public.py",
-  "commit": "c904f336220566556eef5f21237ae095c3daecc3",
+  "commit": "451d0c6c871fb4d3a081b4b73530e73970a433d9",
   "dirty": [],
-  "made_at": "2026-12-06T22:38:08Z",
+  "made_at": "2026-12-06T23:42:12Z",
   "version": "0.2.0",
   "engine": {
     "dist": "self-sts-engine",
@@ -11,10 +11,10 @@
   },
   "files": {
     ".gitignore": "1bf0b901e1018aa788fda15135783705d0547c183f692b7144b2b95d25f170ac",
-    "LICENSE": "313cd36de797a944be0f504ab654c2f461b7484d72dec9233fcf63f51df51e93",
-    "NOTICE.md": "90da0cb858ba27d1ee923099a9e9d8cb9035ce5aaa78370115c8618658ed2d02",
+    "LICENSE": "93f6049e6fe90c0f9e1749bd1e5b4c96703d13444d613f0a6b55b439ed64d4f4",
+    "NOTICE.md": "d90c0699d1e2966d6a22d1b2c7b024b118899eec27c2a2d5336589435c6fa83d",
     "README.md": "231d1f755a1ca4f3cc42c12a9f4a8ca6f0f78372ca27430ba4e69782fe822201",
-    "docs/encoding.pdf": "fb703256590f5c90a877cdc2d48eaa8744462cbdbb1cb084ade9bf20fd199c6a",
+    "docs/encoding.pdf": "38d5b1959e39dad1fb31f94efc41a9e028bc483b255e929f0f8b2ba989b69a76",
     "guides/00_first_look.py": "5023084d7c99d01a7d50d5f87e5587a509abec189c2301dbaa16c8d72f57260f",
     "guides/01_win_rates.py": "227030e064ab9a89dd5083a76bd2ca6fd70e985fbc9265a0dcb0dd23de4f04d6",
     "guides/02_card_picks.py": "f265353953a1778e659a1b8e3ce191d77481ae0474014aae9d97c9bfcb9ad834",
