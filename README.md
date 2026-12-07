@@ -6,6 +6,7 @@ In addition to the sequence of game states and actions taken in each run, the re
 
   - the network's policy of each action *a* available at *s*, i.e., the probabilities *π(a|s)*
 
+
 Some use cases include:
 
 - **Data Analysis**: Analyze Apotheosis runs and collect fun stats. Examples:
@@ -23,7 +24,8 @@ cd sts-trace
 uv sync                   # numpy, polars, huggingface_hub, the engine, this package
 ```
 
-Then, try out these example scripts, which fetch the [raw data](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) and prints some summary statistics:
+Then, try out these example scripts, which (except for `00_first_look.py`, which generates new data locally)
+fetch the [raw data](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) and prints some summary statistics:
 
 ```
 uv run guides/00_first_look.py
@@ -36,25 +38,27 @@ uv run guides/05_play_your_bot.py
 
 | Example script | What it does |
 |---|---|
-| `00_first_look.py` | Play some few random games, and replays them to dump their data. |
+| `00_first_look.py` | Play some new random seeds, and replays them to dump their data. |
 | `01_win_rates.py` | Compute the win rate and loss statistics |
 | `02_card_picks.py` | Compute card reward pick rates (picked / offered) |
 | `03_state_and_actions.py` | Sample one state from the recording, dumping it as JSON |
 | `04_distill_data.py` | Get the network's inputs and outputs as numpy arrays, for training your own model. The script contains an example logistic regression. |
 | `05_play_your_bot.py` | Evaluate your network (its decisions as a function of publicly available state) and report its win rate |
 
+The above example scripts use a small part of the data. To run the scripts on more shards of the data, use, e.g.
+```
+uv run guides/01_win_rates.py --parts p00      # use one shard (p00 is the default)
+uv run guides/01_win_rates.py --parts p00,p01  # use two shards instead of one
+uv run guides/01_win_rates.py --parts all      # use all available data
+```
 
 # Raw Data
 The raw data is found on Hugging Face, at the [StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) repository.
-The above example scripts use a small part of the data. To run the scripts on more shards of the data, use, e.g.
-```
-uv run guides/00_first_look.py --parts p00      # use one shard (p00 is the default)
-uv run guides/00_first_look.py --parts p00,p01  # use two shards instead of one
-uv run guides/00_first_look.py --parts all      # use all available data
-```
+
+As of 2026-12-06, **100,000 runs** are available. If your use-case would benefit from having more data, please file an issue and I could generate more data - no guarantees though!
 
 # Enjoy!
-If your use case would benefit from more shards, please file an issue in the repo and I could generate more data into the HuggingFace repo. (No guarantees though!)
+Please file bug reports or requests for more data. Cheers.
 
 # Everything below is LLM generated
 
