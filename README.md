@@ -45,7 +45,7 @@ uv run guides/05_play_your_bot.py
 | `03_state_and_actions.py` | Sample one state from the recording, dumping it as JSON |
 | `04_distill_data.py` | Get the network's inputs and outputs as numpy arrays, for training your own model. The script contains an example logistic regression. |
 | `05_play_your_bot.py` | Evaluate your network (its decisions as a function of publicly available state) and report its win rate |
-| `06_train_a_network.py` | Train a network on the Apotheosis's labels (i.e., distillation) and report its win rate |
+| `06_train_a_network.py` | Train a network on Apotheosis's labels (i.e., distillation) and report its win rate |
 
 The above example scripts use a small part of the data. To run the scripts on more shards of the data, use, e.g.
 ```
@@ -64,7 +64,7 @@ uv sync --group train                                   # installs PyTorch
 uv run guides/06_train_a_network.py --all --size large  # sizes: tiny/small/medium/large/xlarge
 ```
 
-The above command achieves following win rates after training for **30 minutes on a single 5090 GPU**. (This costs less than $1 on vast.ai.)
+The above command achieves the following win rates after training for **30 minutes on a single 5090 GPU**. (This costs less than $1 on vast.ai.)
 | `--size` | Parameter Count | Act 4 Win Rate | Act 1 Win Rate | Act 3 Win Rate |
 |---|---|---|---|---|
 | tiny | 55k | 0.0% | 15.4% | 0.0% |
