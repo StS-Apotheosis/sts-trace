@@ -124,7 +124,8 @@ def add_arguments(ap: argparse.ArgumentParser) -> None:
     g = ap.add_argument_group("data (default: the first part of the default collection, downloaded once)")
     g.add_argument("--data", default=None, help="a trace set, or a folder of sets (a collection's parts), on disk")
     g.add_argument("--repo", default=DATASET_REPO, help=f"the Hugging Face dataset repository (default {DATASET_REPO})")
-    g.add_argument("--parts", default=",".join(DEFAULT_PARTS), help="the parts to download, comma-separated (default p00)")
+    g.add_argument("--parts", default=",".join(DEFAULT_PARTS),
+                   help="the parts to download, comma-separated, or all (default p00)")
     g.add_argument("--all", action="store_true", help="every part of the repository")
     g.add_argument("--root", default=ROOT, help="where downloads go (default this folder's data/)")
 
@@ -133,5 +134,6 @@ def from_args(args: argparse.Namespace) -> list[str]:
     """The trace sets `add_arguments`' options name (downloaded first where needed)."""
     if args.data:
         return sets(args.data)
-    parts = "all" if args.all else [p for p in args.parts.split(",") if p]
+    names = [p.strip() for p in args.parts.split(",") if p.strip()]
+    parts = "all" if args.all or names == ["all"] else names  # (--parts all is --all)
     return [str(p) for p in fetch(parts, args.repo, args.root)]

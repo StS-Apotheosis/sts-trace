@@ -64,9 +64,9 @@ and its full action log, a row per decision, and the policy that chose each acti
 legal actions. Everything else, the cards in hand, the monsters' intents, the map, is regenerated exactly by replaying the
 game on the engine.
 
-**The data.** The games will be published as collections on Hugging Face (the first:
+**The data.** The games are published as collections on Hugging Face (the first:
 [StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001), greedy games of the
-champion network of Apotheosis, in parts of 10,000 games; **private for now**), which the starter guides below
+champion network of Apotheosis, in parts of 10,000 games), which the starter guides below
 download for you. You can also record your own sets (guide 00 plays random games); every call shown here works the
 same on both.
 
@@ -114,7 +114,7 @@ them with `uv run guides/NN_name.py`, and copy what you need. Each prints plain 
 
 **Where the data comes from.** By default a guide downloads the first part (`p00`, about 300 MB) of the default
 collection into this folder's `data/Greedy5M-001/p00/` (`data/` is git-ignored; a part already there is not downloaded again), using
-`sts_trace.datasets`. `--all` takes every part of the collection, `--parts p00,p01` some of them, `--repo OWNER/NAME`
+`sts_trace.datasets`. `--all` (or `--parts all`) takes every part of the collection, `--parts p00,p01` some of them, `--repo OWNER/NAME`
 another collection, and `--data PATH` a set (or a folder of sets) already on disk, downloaded or recorded. **While a
 collection is private** the download needs a Hugging Face token with access to it: set `HF_TOKEN`, or sign in once with
 `hf auth login` (the token file it writes is read by default; `HF_TOKEN_PATH` names another). A stale or revoked
