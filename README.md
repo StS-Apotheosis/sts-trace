@@ -18,6 +18,7 @@ Some use cases include:
 
 
 # Quick Start and Examples
+Please install [uv](https://docs.astral.sh/uv/) first. Then:
 ```
 git clone https://github.com/StS-Apotheosis/sts-trace.git
 cd sts-trace
