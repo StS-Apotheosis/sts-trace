@@ -45,7 +45,7 @@ uv run guides/05_play_your_bot.py
 | `03_state_and_actions.py` | Sample one state from the recording, dumping it as JSON |
 | `04_distill_data.py` | Get the network's inputs and outputs as numpy arrays, for training your own model. The script contains an example logistic regression. |
 | `05_play_your_bot.py` | Evaluate your network (its decisions as a function of publicly available state) and report its win rate |
-| `06_train_a_network.py` | Train a network of your own in PyTorch on the network's policy (about 30 minutes on one GPU; `uv sync --group train` first) and report its win rate |
+| `06_train_a_network.py` | Train a network on the Apotheosis's labels (i.e., distillation) and report its win rate |
 
 The above example scripts use a small part of the data. To run the scripts on more shards of the data, use, e.g.
 ```
@@ -55,26 +55,25 @@ uv run guides/01_win_rates.py --parts all      # use all available data
 ```
 
 # Train Your Own Network
-`06_train_a_network.py` distills Apotheosis's policy into a network of your own, in plain PyTorch, then plays 500 fresh
-runs with it. On one rented RTX 5090 (well under a dollar an hour on vast.ai), in 30 minutes:
+`06_train_a_network.py` trains a new network by using Apotheosis's labels as label data, i.e., by distilling Apotheosis.
+You may run it on your own machine, or rent a box on the cloud.
 
+To get started:
 ```
 uv sync --group train                                   # installs PyTorch
-uv run guides/06_train_a_network.py --all               # the default size, large
-uv run guides/06_train_a_network.py --all --size tiny   # or small, medium, xlarge
+uv run guides/06_train_a_network.py --all --size large  # sizes: tiny/small/medium/large/xlarge
 ```
 
-| `--size` | Parameters | Heart wins | Won Act 1 | Beat Act 3's boss |
+The above command achieves following win rates after training for **30 minutes on a single 5090 GPU**. (This costs less than $1 on vast.ai.)
+| `--size` | Parameter Count | Act 4 Win Rate | Act 1 Win Rate | Act 3 Win Rate |
 |---|---|---|---|---|
 | tiny | 55k | 0.0% | 15.4% | 0.0% |
 | small | 207k | 1.8% | 43.4% | 4.6% |
-| medium | 1.36M | 24.6% | 79.4% | 37.2% |
-| large (default) | 4.66M | 41.2% | 87.6% | 56.0% |
-| xlarge | 12.64M | 45.6% | 87.0% | 59.6% |
+| medium | 1.4M | 24.6% | 79.4% | 37.2% |
+| large| 4.7M | 41.2% | 87.6% | 56.0% |
+| xlarge | 12.6M | 45.6% | 87.0% | 59.6% |
 
-Each over 500 runs, so about ±4 points. For reference, the network it learns from wins about 93.5%. Only 30-minute runs
-were measured; the loss was still falling at the end, so a longer run (`--minutes 120`) should do better. PyTorch with
-CUDA is installed on Linux; on Windows `uv sync --group train` installs a CPU-only PyTorch, and Macs use Apple's GPU.
+Win rates are measured over 500 evaluation runs.
 
 # Raw Data
 The raw data is found on Hugging Face, at the [StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) repository.
