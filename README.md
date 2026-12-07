@@ -5,14 +5,13 @@ This repo is a set of analysis scripts and tools, designed to work with recordin
 In addition to the sequence of game states and actions taken in each run, the recording also contains, for each state *s* encountered in the run:
 
   - the network's policy of each action *a* available at *s*, i.e., the probabilities *π(a|s)*
-  - the network's value function at that state, *V(s)* or *W(s)* depending on whether *s* is a combat or macro state.
 
 Some use cases include:
 
 - **Data Analysis**: Analyze Apotheosis runs and collect fun stats. Examples:
   - Win percentage, loss percentage by act/boss
   - Pick rates for cards, relics
-  - Any other adhoc data analysis
+  - Any other ad hoc data analysis
 
 - **Distillation**: Train your own network on Apotheosis's labels.
 
@@ -24,7 +23,7 @@ cd sts-trace
 uv sync                   # numpy, polars, huggingface_hub, the engine, this package
 ```
 
-Then, try out these example scripts, which fetches the [raw data](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) and prints some summary statistics:
+Then, try out these example scripts, which fetch the [raw data](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) and prints some summary statistics:
 
 ```
 uv run guides/00_first_look.py
@@ -37,7 +36,7 @@ uv run guides/05_play_your_bot.py
 
 | Example script | What it does |
 |---|---|
-| `00_first_look.py` | Replay some recordings |
+| `00_first_look.py` | Play some few random games, and replays them to dump their data. |
 | `01_win_rates.py` | Compute the win rate and loss statistics |
 | `02_card_picks.py` | Compute card reward pick rates (picked / offered) |
 | `03_state_and_actions.py` | Sample one state from the recording, dumping it as JSON |
@@ -46,7 +45,7 @@ uv run guides/05_play_your_bot.py
 
 
 # Raw Data
-The raw data is found on HuggingFace, at the [StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) repository.
+The raw data is found on Hugging Face, at the [StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) repository.
 The above example scripts use a small part of the data. To run the scripts on more shards of the data, use, e.g.
 ```
 uv run guides/00_first_look.py --parts p00      # use one shard (p00 is the default)
