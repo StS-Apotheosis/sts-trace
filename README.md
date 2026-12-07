@@ -1,5 +1,64 @@
 # sts-trace
 
+This repo is a set of analysis scripts and tools, designed to work with recordings of [Apotheosis](https://github.com/StS-Apotheosis/Apotheosis)'s runs.
+
+In addition to the sequence of game states and actions taken in each run, the recording also contains, for each state *s* encountered in the run:
+
+  - the network's policy of each action *a* available at *s*, i.e., the probabilities *π(a|s)*
+  - the network's value function at that state, *V(s)* or *W(s)* depending on whether *s* is a combat or macro state.
+
+Some use cases include:
+
+- **Data Analysis**: Analyze Apotheosis runs and collect fun stats. Examples:
+  - Win percentage, loss percentage by act/boss
+  - Pick rates for cards, relics
+  - Any other adhoc data analysis
+
+- **Distillation**: Train your own network on Apotheosis's labels.
+
+
+# Quick Start and Examples
+```
+git clone https://github.com/StS-Apotheosis/sts-trace.git
+cd sts-trace
+uv sync                   # numpy, polars, huggingface_hub, the engine, this package
+```
+
+Then, try out these example scripts, which fetches the [raw data](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) and prints some summary statistics:
+
+```
+uv run guides/00_first_look.py
+uv run guides/01_win_rates.py
+uv run guides/02_card_picks.py
+uv run guides/03_state_and_actions.py
+uv run guides/04_distill_data.py
+uv run guides/05_play_your_bot.py
+```
+
+| Example script | What it does |
+|---|---|
+| `00_first_look.py` | Replay some recordings |
+| `01_win_rates.py` | Compute the win rate and loss statistics |
+| `02_card_picks.py` | Compute card reward pick rates (picked / offered) |
+| `03_state_and_actions.py` | Sample one state from the recording, dumping it as JSON |
+| `04_distill_data.py` | Get the network's inputs and outputs as numpy arrays, for training your own model. The script contains an example logistic regression. |
+| `05_play_your_bot.py` | Evaluate your network (its decisions as a function of publicly available state) and report its win rate |
+
+
+# Raw Data
+The raw data is found on HuggingFace, at the [StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) repository.
+The above example scripts use a small part of the data. To run the scripts on more shards of the data, use, e.g.
+```
+uv run guides/00_first_look.py --parts p00      # use one shard (p00 is the default)
+uv run guides/00_first_look.py --parts p00,p01  # use two shards instead of one
+uv run guides/00_first_look.py --parts all      # use all available data
+```
+
+# Enjoy!
+If your use case would benefit from more shards, please file an issue in the repo and I could generate more data into the HuggingFace repo. (No guarantees though!)
+
+# Everything below is LLM generated
+
 Read and replay **trace sets**: recorded games of Slay the Spire (the Ironclad, from Neow) played on the self-sts
 engine, the simulator behind [Apotheosis](https://github.com/StS-Apotheosis/Apotheosis). A set stores each game's seed
 and its full action log, a row per decision, and the policy that chose each action, as log-probabilities over the
