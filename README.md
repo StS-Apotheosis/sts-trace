@@ -24,8 +24,8 @@ cd sts-trace
 uv sync                   # numpy, polars, huggingface_hub, the engine, this package
 ```
 
-Then, try out these example scripts, which (except for `00_first_look.py`, which generates new data locally)
-fetch the [raw data](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) and prints some summary statistics:
+Then, try out these example scripts, which (except for `00_first_look.py` and `05_play_your_bot.py`, which generates new data locally)
+fetch the [raw data](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) and print some summary statistics:
 
 ```
 uv run guides/00_first_look.py
@@ -38,7 +38,7 @@ uv run guides/05_play_your_bot.py
 
 | Example script | What it does |
 |---|---|
-| `00_first_look.py` | Play some new random seeds, and replays them to dump their data. |
+| `00_first_look.py` | Play some new random seeds and replay them to dump their data. Serves as a showcase of the library. |
 | `01_win_rates.py` | Compute the win rate and loss statistics |
 | `02_card_picks.py` | Compute card reward pick rates (picked / offered) |
 | `03_state_and_actions.py` | Sample one state from the recording, dumping it as JSON |
