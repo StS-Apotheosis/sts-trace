@@ -1,14 +1,19 @@
 """The starter guides (``guides/``) on a small local set: 20 games of a random legal player (guide 00's
 `play_random_games`), each guide's ``main`` run with ``--data`` and its output checked; guide 05 plays its own two
-games. The download path is checked with a fake downloader (`sts_trace.datasets.fetch`'s patterns and skips), and
-`sts_trace.describe`'s split: the encounter names, the hidden fields on hand-made canonical states, and the public state
-unchanged when the hidden state is resampled. Under a minute on a laptop."""
+games; guide 06 (it needs torch, ``uv sync --group train``, and is skipped without it) trains for a few seconds on the
+CPU, plays four runs, and plays its saved model again. The download path is checked with a fake downloader
+(`sts_trace.datasets.fetch`'s patterns and skips), and `sts_trace.describe`'s split: the encounter names, the hidden
+fields on hand-made canonical states, and the public state unchanged when the hidden state is resampled. Under a minute
+on a laptop."""
 
 from __future__ import annotations
 
+import ast
+import importlib
 import importlib.util
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -35,9 +40,18 @@ def a_set(tmp_path_factory):
     return out
 
 
+def has_torch() -> bool:
+    return importlib.util.find_spec("torch") is not None
+
+
 def test_every_guide_has_a_main_and_its_docs():
-    assert [g[:2] for g in GUIDES] == ["00", "01", "02", "03", "04", "05"]
+    assert [g[:2] for g in GUIDES] == ["00", "01", "02", "03", "04", "05", "06"]
     for name in GUIDES:
+        if name.startswith("06") and not has_torch():  # (it imports torch: its docs and main read without importing)
+            tree = ast.parse((ROOT / "guides" / name).read_text())
+            assert "uv run guides/" + name in ast.get_docstring(tree), name
+            assert any(isinstance(n, ast.FunctionDef) and n.name == "main" for n in tree.body), name
+            continue
         mod = guide(name[:2])
         assert callable(mod.main) and "uv run guides/" + name in mod.__doc__, name
 
@@ -91,6 +105,32 @@ def test_play_your_bot(capsys):
     assert guide("05").main(["--games", "2"]) == 0
     out = capsys.readouterr().out
     assert "2 runs: won" in out and "floors reached" in out and "deaths by encounter" in out
+
+
+def test_train_a_network(a_set, tmp_path, capsys, monkeypatch):
+    pytest.importorskip("torch")
+    # (imported by its name from guides/, so that the DataLoader's spawned workers import it the same way)
+    monkeypatch.syspath_prepend(str(ROOT / "guides"))
+    mod = importlib.import_module("06_train_a_network")
+    out = tmp_path / "run"
+    assert mod.main(["--data", a_set, "--minutes", "0.3", "--eval-games", "4", "--workers", "1", "--device", "cpu",
+                     "--batch", "256", "--log-every", "3", "--out", str(out)]) == 0
+    text = capsys.readouterr().out
+    assert "device cpu" in text and "M parameters" in text and "first batch after" in text and "agreement" in text
+    assert "4 runs (A20, Neow to the Heart, greedy): Heart wins" in text and "won Act 1" in text
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["train"]["steps"] >= 1 and summary["train"]["replay_rows"] > 0 and 1e6 < summary["parameters"] < 5e6
+    ev = summary["eval"]
+    assert ev["games"] == 4 and 0 <= ev["win_rate"] <= ev["beat_act3_boss"] <= ev["won_act1"] <= 1 and ev["mean_floor"] >= 1
+    lo, hi = ev["wilson95"]
+    assert 0 <= lo <= ev["win_rate"] <= hi <= 1
+    # The seeds are this guide's own, none of the set's.
+    seeds = mod.eval_seeds(4, set(Trace(a_set).games["seed"].to_list()))
+    assert not set(seeds.tolist()) & set(Trace(a_set).games["seed"].to_list())
+    # The saved model plays again.
+    assert mod.main(["--eval-only", str(out / "model.pt"), "--eval-games", "2", "--device", "cpu"]) == 0
+    assert "2 runs (A20, Neow to the Heart, greedy)" in capsys.readouterr().out
+    sys.modules.pop("06_train_a_network", None)
 
 
 def test_fetch_downloads_only_missing_parts(tmp_path, a_set):

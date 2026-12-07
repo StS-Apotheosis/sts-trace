@@ -45,6 +45,7 @@ uv run guides/05_play_your_bot.py
 | `03_state_and_actions.py` | Sample one state from the recording, dumping it as JSON |
 | `04_distill_data.py` | Get the network's inputs and outputs as numpy arrays, for training your own model. The script contains an example logistic regression. |
 | `05_play_your_bot.py` | Evaluate your network (its decisions as a function of publicly available state) and report its win rate |
+| `06_train_a_network.py` | Train a network of your own in PyTorch on the network's policy (about 30 minutes on one GPU; `uv sync --group train` first) and report its win rate |
 
 The above example scripts use a small part of the data. To run the scripts on more shards of the data, use, e.g.
 ```
@@ -52,6 +53,28 @@ uv run guides/01_win_rates.py --parts p00      # use one shard (p00 is the defau
 uv run guides/01_win_rates.py --parts p00,p01  # use two shards instead of one
 uv run guides/01_win_rates.py --parts all      # use all available data
 ```
+
+# Train Your Own Network
+`06_train_a_network.py` distills Apotheosis's policy into a network of your own, in plain PyTorch, then plays 500 fresh
+runs with it. On one rented RTX 5090 (well under a dollar an hour on vast.ai), in 30 minutes:
+
+```
+uv sync --group train                                   # installs PyTorch
+uv run guides/06_train_a_network.py --all               # the default size, large
+uv run guides/06_train_a_network.py --all --size tiny   # or small, medium, xlarge
+```
+
+| `--size` | Parameters | Heart wins | Won Act 1 | Beat Act 3's boss |
+|---|---|---|---|---|
+| tiny | 55k | 0.0% | 15.4% | 0.0% |
+| small | 207k | 1.8% | 43.4% | 4.6% |
+| medium | 1.36M | 24.6% | 79.4% | 37.2% |
+| large (default) | 4.66M | 41.2% | 87.6% | 56.0% |
+| xlarge | 12.64M | 45.6% | 87.0% | 59.6% |
+
+Each over 500 runs, so about ±4 points. For reference, the network it learns from wins about 93.5%. Only 30-minute runs
+were measured; the loss was still falling at the end, so a longer run (`--minutes 120`) should do better. PyTorch with
+CUDA is installed on Linux; on Windows `uv sync --group train` installs a CPU-only PyTorch, and Macs use Apple's GPU.
 
 # Raw Data
 The raw data is found on Hugging Face, at the [StS-Apotheosis/Greedy5M-001](https://huggingface.co/datasets/StS-Apotheosis/Greedy5M-001) repository.
@@ -116,6 +139,7 @@ them with `uv run guides/NN_name.py`, and copy what you need. Each prints plain 
 | `03_state_and_actions.py` | One combat and one out-of-combat decision as JSON: the public state (what the player sees), the hidden state (the draw order, the random streams, the seed, unrevealed rewards) and the actions with the network's probabilities. |
 | `04_distill_data.py` | The network's inputs and outputs saved as arrays (`.npz`) for training a model of your own, and a small numpy logistic regression fitted to its card picks, scored on held-out games. |
 | `05_play_your_bot.py` | Plays your own bot, a function of the public state, on fixed seeds under the same rules, and reports its win rate, floors and deaths. |
+| `06_train_a_network.py` | Trains a small PyTorch network on the champion's policy, streaming the replayed observations (about 30 minutes on one GPU; `uv sync --group train` installs PyTorch), then plays fresh seeds with it and reports its win rate. |
 
 **Where the data comes from.** By default a guide downloads the first part (`p00`, about 300 MB) of the default
 collection into this folder's `data/Greedy5M-001/p00/` (`data/` is git-ignored; a part already there is not downloaded again), using
@@ -125,7 +149,7 @@ collection is private** the download needs a Hugging Face token with access to i
 `hf auth login` (the token file it writes is read by default; `HF_TOKEN_PATH` names another). A stale or revoked
 token breaks every download, even from a public repository: unset `HF_TOKEN` or run `hf auth logout`.
 
-`tests/test_guides.py` runs every guide on 20 random games recorded on the spot.
+`tests/test_guides.py` runs every guide on 20 random games recorded on the spot (guide 06 only where PyTorch is installed).
 
 ## The format
 

@@ -3,6 +3,7 @@
 # matches the sets (`[tool.uv.sources]` below), so no Rust and no C compiler are needed.
 #
 #   uv sync                 -> .venv: numpy, polars, huggingface_hub, the engine's wheel, this package (editable), pytest
+#   uv sync --group train   -> the same and PyTorch, for guides/06_train_a_network.py (CUDA 12.8 wheels on Linux)
 #   uv run pytest -q tests  -> the package against the engine (seconds)
 [project]
 name = "sts-trace"
@@ -21,6 +22,8 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+# PyTorch for guides/06_train_a_network.py: not installed by a plain `uv sync`. (PyTorch has no wheels for Intel Macs.)
+train = ["torch>=2.7; sys_platform != 'darwin' or platform_machine == 'arm64'"]
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -47,3 +50,10 @@ self-sts-engine = [
     { url = "https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.2.0/self_sts_engine-1.2.0-cp311-abi3-macosx_10_12_x86_64.whl", marker = "sys_platform == 'darwin' and platform_machine == 'x86_64'" },
     { url = "https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.2.0/self_sts_engine-1.2.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
 ]
+# PyTorch: on Linux the CUDA 12.8 build (it runs the RTX 50 series, Blackwell, and older cards), elsewhere PyPI's.
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
