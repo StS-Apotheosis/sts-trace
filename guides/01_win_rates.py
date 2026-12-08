@@ -2,7 +2,7 @@
 the losses by act, by boss and by encounter, and each encounter's loss rate (deaths / times it was fought).
 
     uv run guides/01_win_rates.py                    # the first part of the default collection (downloaded once)
-    uv run guides/01_win_rates.py --all              # every part
+    uv run guides/01_win_rates.py --all              # every part (500 parts, about 117 GB)
     uv run guides/01_win_rates.py --data PATH        # a trace set, or a folder of sets, on disk
 
 The outcome of each game is in the games table (``heart_killed``, ``outcome``, the last ``act`` and ``floor``). Which

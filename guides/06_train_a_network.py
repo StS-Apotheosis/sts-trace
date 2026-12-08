@@ -11,7 +11,9 @@ lets it play fresh seeds greedily on the engine. It is one file, written to be r
     git clone https://github.com/StS-Apotheosis/sts-trace.git
     cd sts-trace
     uv sync --group train                         # the reader, the engine and PyTorch (CUDA 12.8 wheels on Linux)
-    uv run guides/06_train_a_network.py --all     # every part (about 3 GB, downloaded once), 30 minutes, 500 games
+    uv run guides/06_train_a_network.py --parts p00,p01,p02,p03,p04,p05,p06,p07,p08,p09
+                                                  # the first 100,000 games (about 2.4 GB, downloaded once), 30 minutes,
+                                                  # 500 games; --all takes all 5,000,000 (about 117 GB)
 
 It runs on a laptop too (the CPU, or Apple silicon's ``mps``), slowly: ``uv run guides/06_train_a_network.py --minutes
 5 --eval-games 20``. Each run writes ``model.pt`` and ``summary.json`` to ``runs/06_<time>/`` (``--out``), and
@@ -48,7 +50,7 @@ It runs on a laptop too (the CPU, or Apple silicon's ``mps``), slowly: ``uv run 
    parts read is replaced. It prints the Heart win rate (the headline, with a 95% Wilson interval), the share of runs
    that won Act 1 and that beat Act 3's boss, and the average floor reached.
 
-**Expected numbers** (one rented RTX 5090 with a 48-core CPU, ``--all``, 30 minutes, 500 evaluation games; the
+**Expected numbers** (one rented RTX 5090 with a 48-core CPU, parts ``p00`` to ``p09``, 30 minutes, 500 evaluation games; the
 champion it learns from wins about 93.5% greedily):
 
     --size   parameters   Heart wins (95% interval)   won Act 1   beat Act 3's boss   rows trained
