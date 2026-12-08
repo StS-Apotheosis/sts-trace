@@ -51,6 +51,7 @@ The above example scripts use a small part of the data. To run the scripts on mo
 ```
 uv run guides/01_win_rates.py --parts p00      # use one shard (p00 is the default)
 uv run guides/01_win_rates.py --parts p00,p01  # use two shards instead of one
+uv run guides/01_win_rates.py --parts p00-p09  # use a range of shards (both ends included)
 uv run guides/01_win_rates.py --parts all      # use all available data (500 shards, about 117 GB)
 ```
 
@@ -61,7 +62,7 @@ You may run it on your own machine, or rent a box on the cloud.
 To get started:
 ```
 uv sync --group train                                   # installs PyTorch
-uv run guides/06_train_a_network.py --parts p00,p01,p02,p03,p04,p05,p06,p07,p08,p09 --size large  # sizes: tiny/small/medium/large/xlarge
+uv run guides/06_train_a_network.py --parts p00-p09 --size large  # sizes: tiny/small/medium/large/xlarge
 ```
 
 The above command trains on the first 100,000 runs and achieves the following win rates after training for **30 minutes on a single 5090 GPU**. (This costs less than $1 on vast.ai.) Use `--all` to train on all 5,000,000 runs instead (a download of about 117 GB).
@@ -142,7 +143,7 @@ them with `uv run guides/NN_name.py`, and copy what you need. Each prints plain 
 
 **Where the data comes from.** By default a guide downloads the first part (`p00`, about 300 MB) of the default
 collection into this folder's `data/Greedy5M-001/p00/` (`data/` is git-ignored; a part already there is not downloaded again), using
-`sts_trace.datasets`. `--all` (or `--parts all`) takes every part of the collection (500 parts, about 117 GB), `--parts p00,p01` some of them, `--repo OWNER/NAME`
+`sts_trace.datasets`. `--all` (or `--parts all`) takes every part of the collection (500 parts, about 117 GB), `--parts p00,p01` or `--parts p00-p09` some of them (names, numbers or ranges, comma-separated), `--repo OWNER/NAME`
 another collection, and `--data PATH` a set (or a folder of sets) already on disk, downloaded or recorded. **While a
 collection is private** the download needs a Hugging Face token with access to it: set `HF_TOKEN`, or sign in once with
 `hf auth login` (the token file it writes is read by default; `HF_TOKEN_PATH` names another). A stale or revoked

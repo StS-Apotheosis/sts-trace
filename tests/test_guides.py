@@ -142,13 +142,21 @@ def test_fetch_downloads_only_missing_parts(tmp_path, a_set):
             shutil.copytree(a_set, Path(local_dir) / pattern.split("/")[0], dirs_exist_ok=True)
 
     repo = "someone/Collection-1"
-    dirs = datasets.fetch(("p00", "p01"), repo, tmp_path, download=fake_download)
+
+    def lister(repo_id, repo_type):  # (the repository's parts: asked only when the parts on disk do not settle the names)
+        return [f"{p}/manifest.json" for p in ("p00", "p01", "p02")]
+
+    dirs = datasets.fetch(("p00", "p01"), repo, tmp_path, download=fake_download, lister=lister)
     assert dirs == [tmp_path / "Collection-1" / "p00", tmp_path / "Collection-1" / "p01"]
     assert calls == [(repo, "dataset", ["p00/*", "p01/*"], str(tmp_path / "Collection-1"))]
     assert all(datasets.complete(d) for d in dirs)
-    datasets.fetch(("p00", "p01"), repo, tmp_path, download=fake_download)  # (both there: no download)
+    def no_lister(repo_id, repo_type):
+        raise AssertionError("the repository was listed")
+
+    datasets.fetch(("p00", "p01"), repo, tmp_path, download=fake_download, lister=no_lister)  # (both there: no download, no listing)
+    assert datasets.fetch([], repo, tmp_path, download=fake_download, lister=no_lister) == []
     (tmp_path / "Collection-1" / "p01" / "policy.parquet").unlink()  # (a part left half-downloaded)
-    datasets.fetch(("p00", "p01", "p02"), repo, tmp_path, download=fake_download)
+    datasets.fetch(("p00", "p01", "p02"), repo, tmp_path, download=fake_download, lister=lister)
     assert calls[1:] == [(repo, "dataset", ["p01/*", "p02/*"], str(tmp_path / "Collection-1"))]
     assert Trace(str(dirs[1])).games.height == 20  # (the resumed part reads whole)
     assert datasets.sets(tmp_path / "Collection-1") == [str(tmp_path / "Collection-1" / p) for p in ("p00", "p01", "p02")]
@@ -158,7 +166,83 @@ def test_fetch_all_lists_the_parts_and_refuses_a_failed_download(tmp_path):
     files = ["README.md", "p000/manifest.json", "p000/games.parquet", "p001/manifest.json", "p001/x/manifest.json"]
     assert datasets.list_parts("someone/C", lister=lambda repo, repo_type: files) == ["p000", "p001"]
     with pytest.raises(RuntimeError, match="incomplete after the download"):
-        datasets.fetch("p07", "someone/C", tmp_path, download=lambda **kw: None)
+        datasets.fetch("p000", "someone/C", tmp_path, download=lambda **kw: None, lister=lambda repo, repo_type: files)
+    with pytest.raises(ValueError, match="no part 'p07': someone/C holds 2 part"):
+        datasets.fetch("p07", "someone/C", tmp_path, download=lambda **kw: None, lister=lambda repo, repo_type: files)
+
+
+def test_parts_are_named_by_folder_number_and_range():
+    """`resolve_parts`: a folder's name, its number in any spelling, ranges with both ends, lists and ``all``; the order
+    asked, each part once; a range and ``all`` by the parts' numbers, across the folders' widths."""
+    have = ["p00", "p01", "p02", "p09", "p10", "p11", "p100", "p101"]
+
+    def R(spec):
+        return datasets.resolve_parts(spec, have)
+
+    assert datasets.part_order(reversed(have)) == have
+    # (text order, but for the numbers of one prefix: other names stay where a plain sort puts them)
+    assert datasets.part_order(["p10", "x", "p9", "a", "p007", "p07"]) == ["a", "p07", "p007", "p9", "p10", "x"]
+    assert datasets.part_order(["train", "test", "val", "aa", "b"]) == ["aa", "b", "test", "train", "val"]
+    assert datasets.part_order(["set_b_2", "set_a_10", "set_b_1", "set_a_2"]) == ["set_a_2", "set_a_10", "set_b_1", "set_b_2"]
+    assert datasets.part_order(["2026-12-01_x", "2026-11-30_yy"]) == ["2026-11-30_yy", "2026-12-01_x"]
+    assert [datasets.part_number(n) for n in ("p07", "p120", "7", "p", "p1_2", "train")] == [7, 120, 7, None, None, None]
+    assert R("p00") == R("p0") == R("p000") == R("0") == ["p00"] and R("100") == ["p100"]
+    assert R("p00-p02") == R("0-2") == R("p0 - p2") == ["p00", "p01", "p02"]
+    assert R("p09-p11") == ["p09", "p10", "p11"]  # (across the widths)
+    assert R("p100,p00-p01,p00") == ["p100", "p00", "p01"]
+    assert R(["p01", "p10-p11"]) == ["p01", "p10", "p11"] and R(("p00", "p01")) == ["p00", "p01"]
+    assert R("all") == have and R("p11,all") == ["p11", *[n for n in have if n != "p11"]]
+    assert R([0, 1]) == ["p00", "p01"] and R(("p00", "p00", "0")) == ["p00"] and R("p00-1") == ["p00", "p01"]
+    assert R("") == R(",") == R([]) == []
+    for bad, why in (("p03", "no part 'p03'"), ("p02-p09", "the range 'p02-p09': no part numbered 3"), ("p02-p00", "backwards"),
+                     ("q01", "no part 'q01'"), ("pp", "no part 'pp'"), ("p00-q02", "two kinds of part"), ("p00--p02", "no part")):
+        with pytest.raises(ValueError, match=why):
+            R(bad)
+    with pytest.raises(TypeError):
+        R(b"p00")
+    with pytest.raises(ValueError, match="share the number 7"):
+        datasets.resolve_parts("7", ["p07", "p007"])
+    assert datasets.resolve_parts("p07", ["p07", "p007"]) == ["p07"]  # (the folder itself)
+
+
+def test_fetch_names_parts_on_disk_without_the_repository(tmp_path, a_set, monkeypatch):
+    """A range is downloaded once; then a range, a number and another spelling of parts on disk open without a listing;
+    ``all`` asks the repository and comes in the numbers' order, as `sets` does; the guides' ``--parts`` and ``--all``."""
+    import argparse
+
+    repo, names = "someone/Collection-2", ("p00", "p01", "p02", "p10", "p100")
+    listed, calls = [], []
+
+    def lister(repo_id, repo_type):
+        listed.append(repo_id)
+        return [f"{p}/manifest.json" for p in names]
+
+    def fake_download(repo_id, repo_type, allow_patterns, local_dir):
+        calls.append(allow_patterns)
+        for pattern in allow_patterns:
+            shutil.copytree(a_set, Path(local_dir) / pattern.split("/")[0], dirs_exist_ok=True)
+
+    def no_lister(repo_id, repo_type):
+        raise AssertionError("the repository was listed")
+
+    dirs = datasets.fetch("p00-p02", repo, tmp_path, download=fake_download, lister=lister)
+    assert [d.name for d in dirs] == ["p00", "p01", "p02"] and calls == [["p00/*", "p01/*", "p02/*"]] and len(listed) == 1
+    dirs = datasets.fetch("p0-p2,1", repo, tmp_path, download=fake_download, lister=no_lister)
+    assert [d.name for d in dirs] == ["p00", "p01", "p02"] and len(calls) == 1
+    dirs = datasets.fetch("all", repo, tmp_path, download=fake_download, lister=lister)
+    assert [d.name for d in dirs] == list(names) and calls[-1] == ["p10/*", "p100/*"]
+    assert datasets.sets(tmp_path / "Collection-2") == [str(tmp_path / "Collection-2" / p) for p in names]
+    assert datasets.open("10", repo, tmp_path, lister=no_lister).games.height == 20  # (one part: the fake parts hold the same games)
+    with pytest.raises(ValueError, match="no part 'p03': someone/Collection-2 holds 5 part"):
+        datasets.fetch("p03", repo, tmp_path, download=fake_download, lister=lister)
+    ap = argparse.ArgumentParser()
+    datasets.add_arguments(ap)
+    monkeypatch.setattr(datasets, "list_parts", lambda repo, lister=None: list(names))
+    got = datasets.from_args(ap.parse_args(["--repo", repo, "--root", str(tmp_path), "--parts", "p01-p02,p100"]))
+    assert [Path(g).name for g in got] == ["p01", "p02", "p100"]
+    for flags in (["--all"], ["--parts", "all"]):
+        got = datasets.from_args(ap.parse_args(["--repo", repo, "--root", str(tmp_path), *flags]))
+        assert [Path(g).name for g in got] == list(names)
 
 
 # --- sts_trace.describe: the split's guards ---------------------------------------------------------------------------

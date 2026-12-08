@@ -11,9 +11,9 @@ lets it play fresh seeds greedily on the engine. It is one file, written to be r
     git clone https://github.com/StS-Apotheosis/sts-trace.git
     cd sts-trace
     uv sync --group train                         # the reader, the engine and PyTorch (CUDA 12.8 wheels on Linux)
-    uv run guides/06_train_a_network.py --parts p00,p01,p02,p03,p04,p05,p06,p07,p08,p09
-                                                  # the first 100,000 games (about 2.4 GB, downloaded once), 30 minutes,
-                                                  # 500 games; --all takes all 5,000,000 (about 117 GB)
+    uv run guides/06_train_a_network.py --parts p00-p09   # the first 100,000 games (about 2.4 GB, downloaded
+                                                  # once), 30 minutes, 500 games; --all takes all 5,000,000
+                                                  # (about 117 GB)
 
 It runs on a laptop too (the CPU, or Apple silicon's ``mps``), slowly: ``uv run guides/06_train_a_network.py --minutes
 5 --eval-games 20``. Each run writes ``model.pt`` and ``summary.json`` to ``runs/06_<time>/`` (``--out``), and
@@ -68,7 +68,7 @@ measured; the loss was still falling at the end, so a longer run (``--minutes 12
 2, at most 32: past what the GPU takes they only add memory), ``--batch``, ``--lr``, ``--size`` (or its parts: ``--width``, the
 rows' and the head's vectors; ``--hidden``, the state MLP; ``--embed``, the ids' embeddings), ``--chunk-games`` (games per replay call: more mixes the batches
 better and costs memory, about 10 KB per decision), ``--device``, ``--compile``/``--no-compile``, ``--seed``; the data
-options of every guide (``--data PATH``, ``--parts p00,p01``, ``--all``).
+options of every guide (``--data PATH``, ``--parts p00,p01`` or ``--parts p00-p09``, ``--all``).
 
 **Your own model**: replace `Net`. It takes a dict of the observation tables as tensors, ``[B, ...]`` in the engine's
 dtypes and shapes (`TABLES`; the schema is ``sts_env.VecEnv(1).schema()``, ``docs/encoding.pdf`` describes how the

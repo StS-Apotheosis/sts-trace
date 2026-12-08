@@ -7,7 +7,7 @@
 #   uv run pytest -q tests  -> the package against the engine (seconds)
 [project]
 name = "sts-trace"
-version = "0.2.0"
+version = "0.3.0"
 description = "Read and replay sts-trace sets: recorded games of Slay the Spire on the self-sts engine"
 readme = "README.md"
 requires-python = ">=3.11"
